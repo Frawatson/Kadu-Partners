@@ -1,0 +1,123 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ─── Kadû Partners Design Tokens ─────────────────────────────── */
+:root {
+  /* Brand */
+  --kadu-navy: #132e69;
+  --kadu-navy-dark: #0d2050;
+  --kadu-amber: #f59e0b;
+  --kadu-amber-light: #fef3c7;
+
+  /* Semantic */
+  --kadu-success: #10b981;
+  --kadu-warning: #f59e0b;
+  --kadu-danger: #ef4444;
+  --kadu-info: #3b82f6;
+
+  /* Neutral */
+  --kadu-bg: #f8f9fb;
+  --kadu-surface: #ffffff;
+  --kadu-border: #e5e7eb;
+  --kadu-gray: #6b7280;
+  --kadu-text: #111827;
+  --kadu-text-secondary: #6b7280;
+
+  /* Sidebar */
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 64px;
+}
+
+/* ─── Font Faces ───────────────────────────────────────────────── */
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/Satoshi-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("/fonts/Satoshi-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+/* ─── Base Styles ──────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--kadu-bg);
+  color: var(--kadu-text);
+  font-family: "Satoshi", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  height: 100%;
+}
+
+/* Headings use Geist */
+h1, h2, h3, h4, h5, h6 {
+  font-family: "Geist", system-ui, sans-serif;
+}
+
+/* ─── Tailwind Utilities ───────────────────────────────────────── */
+@theme inline {
+  --color-kadu-navy: var(--kadu-navy);
+  --color-kadu-amber: var(--kadu-amber);
+  --color-kadu-bg: var(--kadu-bg);
+  --color-kadu-surface: var(--kadu-surface);
+  --color-kadu-border: var(--kadu-border);
+  --color-kadu-gray: var(--kadu-gray);
+  --color-kadu-success: var(--kadu-success);
+  --color-kadu-warning: var(--kadu-warning);
+  --color-kadu-danger: var(--kadu-danger);
+  --color-kadu-info: var(--kadu-info);
+  --font-geist: "Geist", system-ui, sans-serif;
+  --font-satoshi: "Satoshi", system-ui, sans-serif;
+}
+
+/* ─── Scrollbar ────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}

@@ -1,0 +1,64 @@
+name: Deploy → Production
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-partners-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Vercel (production)
+    runs-on: ubuntu-latest
+    # This environment has a required reviewer configured in GitHub.
+    # The workflow pauses here and waits for manual approval before deploying.
+    # Configure: Repo → Settings → Environments → production → Required reviewers → @ssaryonjr
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+
+    steps:
+      - name: Trigger Vercel production deploy
+        run: |
+          curl -s -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_PRODUCTION }}" \
+            --fail \
+            --show-error
+        # VERCEL_DEPLOY_HOOK_PRODUCTION — set in:
+        # Vercel project → Settings → Git → Deploy Hooks
+        # Create a hook named "GitHub Actions (production)" targeting the main branch
+
+      - name: Comment deployment status on merged PR
+        uses: actions/github-script@v7
+        if: always()
+        with:
+          script: |
+            const status = '${{ job.status }}' === 'success'
+              ? '🚀 Deployed to **production** (partners)'
+              : '❌ Partners production deploy **failed** — check Actions for details';
+            const url = '${{ vars.PRODUCTION_URL }}';
+            const sha = context.sha.substring(0, 7);
+
+            const prs = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'closed',
+              base: 'main',
+              sort: 'updated',
+              direction: 'desc',
+              per_page: 5,
+            });
+
+            const mergedPr = prs.data.find(
+              (pr) => pr.merge_commit_sha === context.sha || pr.head.sha === context.sha
+            );
+
+            if (mergedPr) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: mergedPr.number,
+                body: `${status} — ${url} (commit \`${sha}\`)`,
+              });
+            }
