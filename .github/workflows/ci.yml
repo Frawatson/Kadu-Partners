@@ -34,7 +34,7 @@ jobs:
 
       # ── Type-check ────────────────────────────────────────────────────────
       - name: TypeScript type-check
-        run: npx tsc -b --noEmit
+        run: npx tsc -b
 
       # ── Lint ──────────────────────────────────────────────────────────────
       - name: ESLint
