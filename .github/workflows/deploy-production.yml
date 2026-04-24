@@ -1,20 +1,37 @@
 name: Deploy → Production
 
+# ⚠️  Production deploys are MANUAL ONLY — never automatic.
+# Only org admins (currently @ssaryonjr) can trigger this via:
+#   GitHub → Actions → "Deploy → Production" → Run workflow
+# Developers cannot trigger workflow_dispatch on protected branches.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to confirm you want to release to production'
+        required: true
+        default: ''
 
 concurrency:
   group: deploy-partners-production
   cancel-in-progress: false
 
 jobs:
+  confirm:
+    name: Confirm intent
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check confirmation input
+        run: |
+          if [ "${{ github.event.inputs.confirm }}" != "DEPLOY" ]; then
+            echo "ERROR: You must type DEPLOY (all caps) in the confirmation field."
+            exit 1
+          fi
+
   deploy:
     name: Deploy to Vercel (production)
+    needs: confirm
     runs-on: ubuntu-latest
-    # This environment has a required reviewer configured in GitHub.
-    # The workflow pauses here and waits for manual approval before deploying.
-    # Configure: Repo → Settings → Environments → production → Required reviewers → @ssaryonjr
     environment:
       name: production
       url: ${{ vars.PRODUCTION_URL }}
