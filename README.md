@@ -1,6 +1,187 @@
 # kadu-partners
 
-Kadû Partners Web Portal — React + Vite frontend for shop owners and managers.
+Kadû Partners Web Portal — the React + Vite frontend for shop owners and managers.  
+This is a **UI-first repo**: all pages are built and fully navigable. Backend API endpoints are not yet implemented — everything is mocked via MSW in dev.
+
+---
+
+## Stack
+
+| Tool | Version | Notes |
+|---|---|---|
+| React | 19 | |
+| Vite | 7 | Port **3002** |
+| TypeScript | 5 (strict) | |
+| Tailwind CSS | v4 | `@tailwindcss/vite` plugin |
+| React Router | v7 | BrowserRouter + nested layouts |
+| TanStack Query | v5 | staleTime 30s, retry 2 |
+| Zustand | v5 | Auth + Location stores |
+| MSW | v2 | All `/api/v1/*` mocked in dev |
+| Axios | latest | Bearer injection + envelope unwrap |
+| Vitest + RTL | latest | Unit tests |
+
+---
+
+## Getting started
+
+```bash
+# 1. Install dependencies
+cd kadu-partners
+npm install
+
+# 2. Copy MSW service worker into public/ (one-time)
+npx msw init public/ --save
+
+# 3. Start dev server
+npm run dev
+# → http://localhost:3002
+```
+
+**No backend needed.** All API calls in dev are intercepted by MSW with mock data.
+
+### Test login
+
+Go to `http://localhost:3002` — you'll land on the login page.
+
+| Field | Value |
+|---|---|
+| Phone | `+231 555-000-5555` (Miatta Konneh) or `+231 555-000-6666` (Emmanuel Dolo) |
+| Password | Any 8+ characters, e.g. `TestPass123` |
+
+See [docs/TEST_CREDENTIALS.md](docs/TEST_CREDENTIALS.md) for full details.
+
+---
+
+## Available commands
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Dev server on port 3002 |
+| `npm run build` | Production build → `dist/` |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | ESLint |
+| `npm run test` | Vitest unit tests (single run) |
+| `npm run test:watch` | Vitest in watch mode |
+| `npm run test:coverage` | Coverage report |
+
+---
+
+## Project structure
+
+```
+src/
+├── App.tsx                    # Root: hydrate auth, mount router
+├── main.tsx                   # Bootstrap MSW → createRoot
+├── index.css                  # Design tokens + Tailwind base
+│
+├── types/
+│   ├── api.ts                 # Response envelope types
+│   ├── partner.ts             # Partner / shop identity
+│   ├── catalog.ts             # Catalog items + categories
+│   ├── order.ts               # Materials orders
+│   └── wallet.ts              # Wallet, transactions, payout methods
+│
+├── stores/
+│   ├── auth.store.ts          # Zustand: partner session
+│   └── location.store.ts      # Zustand: active shop location
+│
+├── lib/
+│   ├── api-client.ts          # Axios + Bearer injection + 401 refresh
+│   ├── query-client.ts        # Shared TanStack QueryClient
+│   ├── money.ts               # formatCents / parseToCents
+│   └── utils.ts               # cn, formatDate, timeAgo
+│
+├── mocks/
+│   ├── browser.ts             # MSW worker setup
+│   ├── data/index.ts          # Mock partner, orders, catalog, wallet
+│   └── handlers/
+│       ├── auth.ts            # POST /auth/partner/login (active)
+│       └── index.ts           # Export handlers list
+│
+├── layouts/
+│   ├── auth-layout.tsx        # Centered login shell (#ECECEC bg)
+│   └── partners-layout.tsx    # Sidebar + topbar app shell
+│
+├── routes/
+│   ├── index.tsx              # All route definitions
+│   └── require-auth.tsx       # Auth guard (redirects to /login)
+│
+├── components/
+│   ├── placeholder-page.tsx   # Shared "Coming soon" stub for unbuilt pages
+│   ├── ui.tsx                 # StatusBadge, PageHeader, Spinner, etc.
+│   └── ui/
+│       ├── kadu-logo.tsx      # Brand icon + title component
+│       ├── kadu-pill-button.tsx  # Full-width dark pill button
+│       └── kadu-pill-input.tsx   # Pill input (supports prefix/suffix)
+│
+└── features/
+    ├── auth/
+    │   └── login-page.tsx     # Email/phone + password login
+    ├── dashboard/
+    │   └── dashboard-page.tsx # Placeholder
+    ├── orders/
+    │   └── orders-page.tsx    # Placeholder
+    ├── catalog/
+    │   └── catalog-page.tsx   # Placeholder
+    ├── wallet/
+    │   └── wallet-page.tsx    # Placeholder
+    ├── shop-profile/
+    │   └── shop-profile-page.tsx  # Placeholder
+    ├── locations/
+    │   └── locations-page.tsx # Placeholder
+    ├── reviews/
+    │   └── reviews-page.tsx   # Placeholder
+    └── settings/
+        └── settings-page.tsx  # Placeholder
+```
+
+---
+
+## Auth model
+
+Partners use **email/phone + password** (not OTP). This design supports shared tablet use by multiple shop staff.
+
+- **Dev / staging**: Auth is mocked in the frontend. Any 8+ character password is accepted.
+- **Production**: Backend endpoints are not yet implemented — see `BACKEND_SPEC.md` for the roadmap.
+
+The auth guard (`require-auth.tsx`) redirects unauthenticated users to `/login`. On login success, the session (access token + partner profile) is stored in Zustand and persisted to `localStorage`.
+
+---
+
+## Routes
+
+| Path | Page | Status |
+|---|---|---|
+| `/login` | Login | ✅ Working |
+| `/dashboard` | Dashboard | 🔲 Placeholder |
+| `/orders` | Orders | 🔲 Placeholder |
+| `/catalog` | Catalog | 🔲 Placeholder |
+| `/wallet` | Wallet | 🔲 Placeholder |
+| `/shop-profile` | Shop Profile | 🔲 Placeholder |
+| `/locations` | Locations | 🔲 Placeholder |
+| `/reviews` | Reviews | 🔲 Placeholder |
+| `/settings` | Settings | 🔲 Placeholder |
+
+---
+
+## Contributing
+
+All changes go through a pull request. Direct pushes to `main` and `staging` are blocked for contributors.
+
+**Workflow:**
+1. Branch off `dev`: `git checkout -b feat/your-feature dev`
+2. Make your changes
+3. Open a PR targeting `dev` (or `staging` for release candidates)
+4. CI must pass (type-check + lint + tests)
+5. Awaiting approval from `@ssaryonjr`
+
+**Branch model:**
+- `dev` — active development, open PRs here
+- `staging` — release candidates, deployed to staging environment
+- `main` — production
+
+See [docs/TEST_CREDENTIALS.md](docs/TEST_CREDENTIALS.md) for test accounts.
+
 
 ## Stack
 
