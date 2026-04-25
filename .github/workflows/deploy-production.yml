@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Type DEPLOY to confirm you want to release to production'
+        description: "Type DEPLOY to confirm you want to release to production"
         required: true
-        default: ''
+        default: ""
 
 concurrency:
   group: deploy-partners-production

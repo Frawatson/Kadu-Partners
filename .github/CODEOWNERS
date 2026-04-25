@@ -1,12 +1,19 @@
 # CODEOWNERS
+
 #
+
 # Every PR to staging and main requires @ssaryonjr review.
+
 # GitHub enforces this — approval from other reviewers is not sufficient.
+
 #
+
 # Docs: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
 
 # ── All files require owner review ───────────────────────────────────────
-*                              @ssaryonjr
+
+-                              @ssaryonjr
 
 # ── CI/CD config (never change without owner) ────────────────────────────
-/.github/                      @ssaryonjr
+
+/.github/ @ssaryonjr

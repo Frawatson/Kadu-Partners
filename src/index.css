@@ -6,7 +6,7 @@
 /* ─── Kadû Partners Design Tokens ─────────────────────────────── */
 :root {
   /* Brand */
-  --kadu-navy: #132e69;
+  --kadu-navy: #01132b;
   --kadu-navy-dark: #0d2050;
   --kadu-amber: #f59e0b;
   --kadu-amber-light: #fef3c7;
@@ -18,12 +18,13 @@
   --kadu-info: #3b82f6;
 
   /* Neutral */
-  --kadu-bg: #f8f9fb;
+  --kadu-bg: #ececec;
   --kadu-surface: #ffffff;
+  --kadu-white: #fcfbfb;
   --kadu-border: #e5e7eb;
-  --kadu-gray: #6b7280;
-  --kadu-text: #111827;
-  --kadu-text-secondary: #6b7280;
+  --kadu-gray: #686b6a;
+  --kadu-text: #01132b;
+  --kadu-text-secondary: #686b6a;
 
   /* Sidebar */
   --sidebar-width: 240px;
@@ -93,11 +94,15 @@ h1, h2, h3, h4, h5, h6 {
 /* ─── Tailwind Utilities ───────────────────────────────────────── */
 @theme inline {
   --color-kadu-navy: var(--kadu-navy);
+  --color-kadu-navy-dark: var(--kadu-navy-dark);
   --color-kadu-amber: var(--kadu-amber);
   --color-kadu-bg: var(--kadu-bg);
   --color-kadu-surface: var(--kadu-surface);
+  --color-kadu-white: var(--kadu-white);
   --color-kadu-border: var(--kadu-border);
   --color-kadu-gray: var(--kadu-gray);
+  --color-kadu-text: var(--kadu-text);
+  --color-kadu-text-secondary: var(--kadu-text-secondary);
   --color-kadu-success: var(--kadu-success);
   --color-kadu-warning: var(--kadu-warning);
   --color-kadu-danger: var(--kadu-danger);
