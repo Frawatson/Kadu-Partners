@@ -52,6 +52,21 @@ See [docs/TEST_CREDENTIALS.md](docs/TEST_CREDENTIALS.md) for full details.
 
 ---
 
+## Before Writing Code
+
+**If you're building features:** read [docs/DEVELOPER_SETUP.md](docs/DEVELOPER_SETUP.md)
+
+It covers:
+- Product context (what is kadu-partners? who are the users?)
+- Design system (Tailwind tokens, shared components, Figma)
+- Architecture (state management, API layer, mocking)
+- Jira workflow (picking tickets, opening PRs, linking issues)
+- Important business logic (escrow, ledger entries)
+
+This doc is required reading — skip it at your own peril.
+
+---
+
 ## Available commands
 
 | Command | Description |
