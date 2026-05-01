@@ -79,7 +79,7 @@ import { KaduPillInput } from "@/components/ui/kadu-pill-input";
 
 ### Design in Figma
 
-All UI is designed here: [kadu-partners Figma file](https://figma.com/design/ilsQc34o5MGGIBtYwY1Gfh)
+All UI is designed here: [kadu-partners design file (Figma)](https://www.figma.com/design/ilsQc34o5MGGIBtYwY1Gfh/Kad%C3%BB---Servicing-App)
 
 **Before building a feature:**
 1. Find the node ID in the Figma URL
@@ -160,7 +160,7 @@ All API calls are intercepted by MSW in dev.
 
 ### Picking work
 
-1. Go to your Jira board (ask maintainer for URL)
+1. Go to [Jira board: kadu.atlassian.net/jira/software/projects/KDU](https://kadu.atlassian.net/jira/software/projects/KDU/boards/1)
 2. Filter by "Assigned to me" + Status "To Do"
 3. Move ticket to "In Progress"
 
