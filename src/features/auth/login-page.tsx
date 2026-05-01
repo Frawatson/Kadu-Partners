@@ -33,7 +33,8 @@ interface LoginResponse {
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: Location })?.from?.pathname ?? "/dashboard";
+  const from =
+    (location.state as { from?: Location })?.from?.pathname ?? "/dashboard";
 
   const setSession = useAuthStore((s) => s.setSession);
   const setLocations = useLocationStore((s) => s.setLocations);
@@ -48,11 +49,17 @@ export function LoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: async (payload: { credential: string; password: string }) => {
-      const res = await apiClient.post<LoginResponse>("/auth/partner/login", payload);
+      const res = await apiClient.post<LoginResponse>(
+        "/auth/partner/login",
+        payload,
+      );
       return res.data;
     },
     onSuccess: (data) => {
-      setSession({ accessToken: data.accessToken, refreshToken: data.refreshToken }, data.partner);
+      setSession(
+        { accessToken: data.accessToken, refreshToken: data.refreshToken },
+        data.partner,
+      );
       setLocations(data.partner.locations, data.partner.activeLocationId);
       navigate(from, { replace: true });
     },
@@ -68,44 +75,60 @@ export function LoginPage() {
     loginMutation.mutate({ credential: credential.trim(), password });
   }
 
-  const credentialPlaceholder = tab === "email" ? "Email address" : "Phone number";
+  const credentialPlaceholder =
+    tab === "email" ? "Email address" : "Phone number";
   const credentialType = tab === "email" ? "email" : "tel";
   const credentialInputMode = tab === "email" ? "email" : "tel";
 
   const country = COUNTRY_CODES[countryIdx];
 
-  const countryPrefix = tab === "phone" ? (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setShowCodes((v) => !v)}
-        className="flex items-center gap-1.5 hover:opacity-70 transition-opacity"
-      >
-        <img src={country.flag} alt={country.label} className="size-5 rounded-sm object-cover" />
-        <span className="font-satoshi text-[14px] font-medium text-kadu-navy">{country.code}</span>
-        <ChevronDown className="size-3 text-kadu-gray" />
-      </button>
-      {showCodes && (
-        <div className="absolute top-full left-0 mt-2 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[140px]">
-          {COUNTRY_CODES.map((c, i) => (
-            <button
-              key={c.code}
-              type="button"
-              onClick={() => { setCountryIdx(i); setShowCodes(false); setCredential(""); }}
-              className={cn(
-                "w-full flex items-center gap-2 px-3 py-2 font-satoshi text-[14px] hover:bg-gray-50 transition-colors",
-                i === countryIdx ? "bg-gray-50 font-medium" : "",
-              )}
-            >
-              <img src={c.flag} alt={c.label} className="size-5 rounded-sm object-cover" />
-              <span className="text-kadu-navy">{c.code}</span>
-              <span className="text-kadu-gray">{c.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  ) : undefined;
+  const countryPrefix =
+    tab === "phone" ? (
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setShowCodes((v) => !v)}
+          className="flex items-center gap-1.5 hover:opacity-70 transition-opacity"
+        >
+          <img
+            src={country.flag}
+            alt={country.label}
+            className="size-5 rounded-sm object-cover"
+          />
+          <span className="font-satoshi text-[14px] font-medium text-kadu-navy">
+            {country.code}
+          </span>
+          <ChevronDown className="size-3 text-kadu-gray" />
+        </button>
+        {showCodes && (
+          <div className="absolute top-full left-0 mt-2 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[140px]">
+            {COUNTRY_CODES.map((c, i) => (
+              <button
+                key={c.code}
+                type="button"
+                onClick={() => {
+                  setCountryIdx(i);
+                  setShowCodes(false);
+                  setCredential("");
+                }}
+                className={cn(
+                  "w-full flex items-center gap-2 px-3 py-2 font-satoshi text-[14px] hover:bg-gray-50 transition-colors",
+                  i === countryIdx ? "bg-gray-50 font-medium" : "",
+                )}
+              >
+                <img
+                  src={c.flag}
+                  alt={c.label}
+                  className="size-5 rounded-sm object-cover"
+                />
+                <span className="text-kadu-navy">{c.code}</span>
+                <span className="text-kadu-gray">{c.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    ) : undefined;
 
   return (
     <div className="flex w-full max-w-[499px] flex-col items-center gap-[24px]">
@@ -121,7 +144,10 @@ export function LoginPage() {
         <div className="flex h-[44px] items-end border-b border-[#E5E7EB]">
           <button
             type="button"
-            onClick={() => { setTab("email"); setCredential(""); }}
+            onClick={() => {
+              setTab("email");
+              setCredential("");
+            }}
             className={cn(
               "flex h-full items-center px-4 py-2 font-geist text-[14px] tracking-[-0.28px] transition-colors",
               tab === "email"
@@ -133,7 +159,10 @@ export function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => { setTab("phone"); setCredential(""); }}
+            onClick={() => {
+              setTab("phone");
+              setCredential("");
+            }}
             className={cn(
               "flex h-full items-center px-4 py-2 font-geist text-[14px] tracking-[-0.28px] transition-colors",
               tab === "phone"
@@ -197,10 +226,16 @@ export function LoginPage() {
 
           {/* Submit */}
           <KaduPillButton
-            disabled={!credential.trim() || !password || loginMutation.isPending}
+            disabled={
+              !credential.trim() || !password || loginMutation.isPending
+            }
             isLoading={loginMutation.isPending}
           >
-            {loginMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : "Log In"}
+            {loginMutation.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              "Log In"
+            )}
           </KaduPillButton>
         </form>
 
@@ -212,4 +247,3 @@ export function LoginPage() {
     </div>
   );
 }
-

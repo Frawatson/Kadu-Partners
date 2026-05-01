@@ -13,7 +13,7 @@ Partners use **email/phone + password** (not OTP). This enables shared tablet us
 
 ## How to log in (local)
 
-1. Start the partners app: `cd kadu-partners && npm run dev`  
+1. Start the partners app: `cd kadu-partners && npm run dev`
 2. Open `http://localhost:3002`
 3. Select the **Phone** tab, choose the Liberia (+231) flag
 4. Enter the number (digits only, e.g. `5550005555`)
@@ -41,7 +41,8 @@ Ask the team lead for the staging URL.
 
 ## Implementation Status
 
-⚠️ **Partner authentication is currently mocked in both dev and staging.**  
+⚠️ **Partner authentication is currently mocked in both dev and staging.**
+
 - Frontend: Login form accepts email/phone + password
 - Backend: Endpoints not yet implemented
 - Timeline: See `BACKEND_SPEC.md` for roadmap details

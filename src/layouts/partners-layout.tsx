@@ -108,10 +108,12 @@ export function PartnersLayout() {
         style={{ backgroundColor: "#ECECEC" }}
       >
         {/* Header */}
-        <div className={cn(
-          "flex items-center border-b border-[#E5E7EB] px-3 py-4",
-          collapsed ? "justify-center" : "justify-between px-4",
-        )}>
+        <div
+          className={cn(
+            "flex items-center border-b border-[#E5E7EB] px-3 py-4",
+            collapsed ? "justify-center" : "justify-between px-4",
+          )}
+        >
           {/* Logo + name — hidden when collapsed */}
           {!collapsed && (
             <div className="flex items-center gap-3 min-w-0">

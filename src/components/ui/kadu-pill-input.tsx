@@ -76,9 +76,7 @@ export function KaduPillInput({
         )}
       />
       {suffix && (
-        <div className="flex items-center shrink-0 pr-4">
-          {suffix}
-        </div>
+        <div className="flex items-center shrink-0 pr-4">{suffix}</div>
       )}
     </div>
   );

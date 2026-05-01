@@ -8,9 +8,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# ─── Job 1: Code Quality ──────────────────────────────────────────────────────
+# Catches: security vulns, type errors, lint violations, code complexity >10,
+# cognitive duplication, and test coverage drops.
 jobs:
-  ci:
-    name: ci
+  quality:
+    name: quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -28,19 +31,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # ── Security audit ────────────────────────────────────────────────────
+      # ── Security ───────────────────────────────────────────────────────────
       - name: npm audit (moderate+)
         run: npm audit --audit-level=moderate
 
-      # ── Type-check ────────────────────────────────────────────────────────
+      # ── Types ──────────────────────────────────────────────────────────────
       - name: TypeScript type-check
         run: npx tsc -b
 
-      # ── Lint ──────────────────────────────────────────────────────────────
-      - name: ESLint
+      # ── Lint + SonarJS (complexity, duplication, code smells) ─────────────
+      # eslint.config.js includes eslint-plugin-sonarjs.
+      # Fails if: cognitive complexity >10, critical code smells, or max-warnings exceeded.
+      - name: ESLint + SonarJS
         run: npm run lint
 
-      # ── Test ──────────────────────────────────────────────────────────────
+      # ── Unit tests + coverage ──────────────────────────────────────────────
+      # Coverage report is uploaded as an artifact for review.
+      # Target: 80% — enforced in vite.config.ts once baseline is established.
       - name: Vitest (unit + coverage)
         run: npm run test:coverage
 
@@ -51,3 +58,78 @@ jobs:
           name: partners-coverage
           path: coverage/
           retention-days: 7
+
+# ─── Job 2: E2E (login flow + accessibility) ─────────────────────────────────
+# Tests the one real feature that exists: the login page.
+# Additional E2E specs should be added here as real pages are built — NOT for placeholder pages.
+# Accessibility: critical/serious WCAG 2.0 A/AA violations are hard failures.
+# Minor violations are warnings only (see axe filter in spec).
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # E2E only runs on PRs targeting main or staging (not every dev branch push)
+    if: |
+      github.base_ref == 'main' || github.base_ref == 'staging'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      # Vite dev server starts automatically via playwright.config.ts webServer.
+      # MSW intercepts all API calls — no backend needed.
+      - name: Run Playwright E2E tests
+        run: npm run test:e2e:ci
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+# ─── Gate: required status check ─────────────────────────────────────────────
+# Branch protection requires the "ci" check to pass.
+# This job depends on "quality" (always) and "e2e" (when it ran).
+# If e2e was skipped (dev → dev PR), the gate still passes.
+  ci:
+    name: ci
+    runs-on: ubuntu-latest
+    needs: [quality, e2e]
+    if: always()
+
+    steps:
+      - name: Check all jobs passed
+        run: |
+          quality="${{ needs.quality.result }}"
+          e2e="${{ needs.e2e.result }}"
+
+          echo "quality: $quality"
+          echo "e2e:     $e2e"
+
+          if [ "$quality" != "success" ]; then
+            echo "ERROR: quality job failed or was cancelled."
+            exit 1
+          fi
+
+          # e2e is only required when it actually ran (main/staging PRs)
+          if [ "$e2e" == "failure" ]; then
+            echo "ERROR: e2e job failed."
+            exit 1
+          fi
+
+          echo "All required checks passed."
