@@ -50,7 +50,7 @@ export default defineConfig({
         "src/features/**",
         "src/layouts/**",
         "src/routes/**",
-        "src/stores/**",
+        "src/stores/location.store.ts",
         "src/lib/api-client.ts",
         "src/lib/query-client.ts",
       ],

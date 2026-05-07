@@ -1,15 +1,34 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { BrowserRouter } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import { AppRoutes } from "@/routes";
 import { useAuthStore } from "@/stores/auth.store";
 
 export function App() {
+  const isHydrating = useAuthStore((s) => s.isHydrating);
   const hydrate = useAuthStore((s) => s.hydrate);
 
-  // Rehydrate auth state from localStorage on startup
+  // Guard against React 19 StrictMode's double useEffect-invoke so we
+  // don't fire two `/auth/partner/me` requests on mount.
+  const hydrateOnce = useRef(false);
   useEffect(() => {
-    hydrate();
+    if (hydrateOnce.current) return;
+    hydrateOnce.current = true;
+    void hydrate();
   }, [hydrate]);
+
+  if (isHydrating) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        aria-label="Loading"
+        className="flex h-screen items-center justify-center bg-kadu-bg"
+      >
+        <Loader2 aria-hidden className="size-8 animate-spin text-kadu-navy" />
+      </div>
+    );
+  }
 
   return (
     <BrowserRouter>

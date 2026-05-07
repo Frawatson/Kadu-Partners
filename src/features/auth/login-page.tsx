@@ -1,11 +1,16 @@
 /**
  * Login Page — email or phone + password.
  * Partners use password-based auth (not OTP) for shared tablet use.
- * Figma: node 1080-481 — #ECECEC bg, pill inputs, tab switcher, dark pill button.
+ * Figma: 1080:481 (Email tab) + 1080:670 (Phone tab).
  */
 
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import {
+  useNavigate,
+  useLocation,
+  Link,
+  type Location,
+} from "react-router-dom";
 import { Eye, EyeOff, Loader2, ChevronDown } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
@@ -16,13 +21,9 @@ import { KaduLogo } from "@/components/ui/kadu-logo";
 import { KaduPillInput } from "@/components/ui/kadu-pill-input";
 import { KaduPillButton } from "@/components/ui/kadu-pill-button";
 import type { PartnerProfile } from "@/types/partner";
+import type { AppError } from "@/types/api";
 
 type LoginTab = "email" | "phone";
-
-const COUNTRY_CODES = [
-  { code: "+231", flag: "/flags/liberia.png", label: "LR" },
-  { code: "+1", flag: "/flags/united-states.png", label: "US" },
-] as const;
 
 interface LoginResponse {
   accessToken: string;
@@ -30,11 +31,21 @@ interface LoginResponse {
   partner: PartnerProfile;
 }
 
+/** Reject `from` redirect targets that are unsafe (open-redirect protection). */
+function safeRedirectPath(value: unknown, fallback: string): string {
+  if (typeof value !== "string") return fallback;
+  if (value.length === 0) return fallback;
+  if (!value.startsWith("/")) return fallback;
+  if (value.startsWith("//")) return fallback;
+  return value;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const from =
-    (location.state as { from?: Location })?.from?.pathname ?? "/dashboard";
+  const routerLocation = useLocation();
+  const fromState = (routerLocation.state as { from?: Location } | null)?.from
+    ?.pathname;
+  const from = safeRedirectPath(fromState, "/dashboard");
 
   const setSession = useAuthStore((s) => s.setSession);
   const setLocations = useLocationStore((s) => s.setLocations);
@@ -44,8 +55,6 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [countryIdx, setCountryIdx] = useState(0);
-  const [showCodes, setShowCodes] = useState(false);
 
   const loginMutation = useMutation({
     mutationFn: async (payload: { credential: string; password: string }) => {
@@ -63,7 +72,7 @@ export function LoginPage() {
       setLocations(data.partner.locations, data.partner.activeLocationId);
       navigate(from, { replace: true });
     },
-    onError: (err: { message?: string }) => {
+    onError: (err: AppError) => {
       setError(err.message ?? "Invalid credentials. Please try again.");
     },
   });
@@ -77,56 +86,27 @@ export function LoginPage() {
 
   const credentialPlaceholder =
     tab === "email" ? "Email address" : "Phone number";
+  const credentialLabel = tab === "email" ? "Email" : "Phone number";
   const credentialType = tab === "email" ? "email" : "tel";
-  const credentialInputMode = tab === "email" ? "email" : "tel";
+  const credentialInputMode: "email" | "tel" = tab === "email" ? "email" : "tel";
 
-  const country = COUNTRY_CODES[countryIdx];
-
-  const countryPrefix =
+  // Static +231 prefix for the Phone tab — Liberia-only target market.
+  // Multi-country support would re-introduce a Radix DropdownMenu here.
+  const phonePrefix =
     tab === "phone" ? (
-      <div className="relative">
-        <button
-          type="button"
-          onClick={() => setShowCodes((v) => !v)}
-          className="flex items-center gap-1.5 hover:opacity-70 transition-opacity"
-        >
-          <img
-            src={country.flag}
-            alt={country.label}
-            className="size-5 rounded-sm object-cover"
-          />
-          <span className="font-satoshi text-[14px] font-medium text-kadu-navy">
-            {country.code}
-          </span>
-          <ChevronDown className="size-3 text-kadu-gray" />
-        </button>
-        {showCodes && (
-          <div className="absolute top-full left-0 mt-2 z-50 bg-white border border-gray-200 rounded-xl shadow-lg py-1 min-w-[140px]">
-            {COUNTRY_CODES.map((c, i) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => {
-                  setCountryIdx(i);
-                  setShowCodes(false);
-                  setCredential("");
-                }}
-                className={cn(
-                  "w-full flex items-center gap-2 px-3 py-2 font-satoshi text-[14px] hover:bg-gray-50 transition-colors",
-                  i === countryIdx ? "bg-gray-50 font-medium" : "",
-                )}
-              >
-                <img
-                  src={c.flag}
-                  alt={c.label}
-                  className="size-5 rounded-sm object-cover"
-                />
-                <span className="text-kadu-navy">{c.code}</span>
-                <span className="text-kadu-gray">{c.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
+      <div
+        className="flex items-center gap-1.5"
+        aria-label="Liberia, +231"
+      >
+        <img
+          src="/flags/liberia.png"
+          alt=""
+          className="size-5 rounded-sm object-cover"
+        />
+        <span className="font-satoshi text-[14px] font-medium text-kadu-navy">
+          +231
+        </span>
+        <ChevronDown className="size-3 text-kadu-gray" aria-hidden />
       </div>
     ) : undefined;
 
@@ -140,34 +120,37 @@ export function LoginPage() {
 
       {/* Card */}
       <div className="flex w-full flex-col gap-[30px]">
-        {/* Tabs */}
+        {/* Tabs (toggle pattern — both tabs share a single form panel,
+             so we use aria-pressed rather than the tablist/tabpanel pattern). */}
         <div className="flex h-[44px] items-end border-b border-[#E5E7EB]">
           <button
             type="button"
+            aria-pressed={tab === "email"}
             onClick={() => {
               setTab("email");
               setCredential("");
             }}
             className={cn(
-              "flex h-full items-center px-4 py-2 font-geist text-[14px] tracking-[-0.28px] transition-colors",
+              "flex h-full items-center px-4 py-2 font-inter text-[14px] tracking-[-0.28px] transition-colors",
               tab === "email"
                 ? "border-b-[1.5px] border-kadu-navy text-kadu-navy font-medium"
-                : "text-kadu-gray hover:text-kadu-navy",
+                : "text-kadu-description hover:text-kadu-navy",
             )}
           >
             Log in with Email
           </button>
           <button
             type="button"
+            aria-pressed={tab === "phone"}
             onClick={() => {
               setTab("phone");
               setCredential("");
             }}
             className={cn(
-              "flex h-full items-center px-4 py-2 font-geist text-[14px] tracking-[-0.28px] transition-colors",
+              "flex h-full items-center px-4 py-2 font-inter text-[14px] tracking-[-0.28px] transition-colors",
               tab === "phone"
                 ? "border-b-[1.5px] border-kadu-navy text-kadu-navy font-medium"
-                : "text-kadu-gray hover:text-kadu-navy",
+                : "text-kadu-description hover:text-kadu-navy",
             )}
           >
             Log in with Phone
@@ -179,25 +162,27 @@ export function LoginPage() {
           {/* Credential input */}
           <KaduPillInput
             id="credential"
+            label={credentialLabel}
             type={credentialType}
             inputMode={credentialInputMode}
             autoComplete={tab === "email" ? "email" : "tel"}
             placeholder={credentialPlaceholder}
             value={credential}
-            onChange={setCredential}
+            onValueChange={setCredential}
             hasError={!!error}
-            prefix={countryPrefix}
+            prefix={phonePrefix}
             required
           />
 
           {/* Password input */}
           <KaduPillInput
             id="password"
+            label="Password"
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             placeholder="Password"
             value={password}
-            onChange={setPassword}
+            onValueChange={setPassword}
             hasError={!!error}
             required
             suffix={
@@ -208,9 +193,9 @@ export function LoginPage() {
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
-                  <Eye className="h-[20px] w-[20px]" />
-                ) : (
                   <EyeOff className="h-[20px] w-[20px]" />
+                ) : (
+                  <Eye className="h-[20px] w-[20px]" />
                 )}
               </button>
             }
@@ -218,7 +203,10 @@ export function LoginPage() {
 
           {/* Error */}
           {error && (
-            <p className="flex items-center gap-1.5 font-satoshi text-[13px] text-kadu-danger">
+            <p
+              role="alert"
+              className="flex items-center gap-1.5 font-satoshi text-[13px] text-kadu-danger"
+            >
               <span className="inline-block size-1.5 rounded-full bg-kadu-danger shrink-0" />
               {error}
             </p>
@@ -240,9 +228,12 @@ export function LoginPage() {
         </form>
 
         {/* Forgot password */}
-        <p className="text-center font-satoshi text-[14px] text-kadu-navy cursor-pointer hover:opacity-70 transition-opacity">
+        <Link
+          to="/forgot-password"
+          className="block text-center font-satoshi text-[14px] text-kadu-navy hover:opacity-70 transition-opacity"
+        >
           Forgot password?
-        </p>
+        </Link>
       </div>
     </div>
   );

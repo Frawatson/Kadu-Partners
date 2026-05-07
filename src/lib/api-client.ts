@@ -2,12 +2,12 @@
  * API Client — Axios instance for Kadû Partners.
  *
  * - Attaches Bearer token from localStorage
- * - Unwraps { data } response envelope
- * - On 401: attempts refresh → retries → forces logout
- * - Normalises errors to AppError shape
+ * - Unwraps { data, meta } success envelope
+ * - On 401: dedupes concurrent refreshes, retries the original, force-logs
+ *   out on refresh failure
+ * - Normalises errors to the AppError shape
  *
  * MSW intercepts all /api/* calls in development.
- * Swap the baseURL env var at integration time to point at real backend.
  */
 
 import axios, {
@@ -20,12 +20,51 @@ const baseURL = import.meta.env.VITE_API_BASE_URL ?? "/api/v1";
 
 const TOKEN_KEY = "kadu_partners_access_token";
 const REFRESH_KEY = "kadu_partners_refresh_token";
+const IDENTITY_KEY = "kadu_partners_identity";
 
 export const apiClient = axios.create({
   baseURL,
   timeout: 15_000,
   headers: { "Content-Type": "application/json" },
 });
+
+// ─── Refresh-token deduplication ─────────────────────────────────────────────
+// Multiple concurrent 401s must share a single in-flight refresh request,
+// otherwise refresh-token rotation invalidates everyone but the last winner.
+
+let refreshInFlight: Promise<string> | null = null;
+
+/**
+ * Request a new access token. Concurrent calls share a single in-flight
+ * request and resolve with the same token.
+ *
+ * Exported for testing — production code reaches it via the response
+ * interceptor below.
+ */
+export async function refreshAccessToken(): Promise<string> {
+  if (refreshInFlight) return refreshInFlight;
+
+  const refreshToken = localStorage.getItem(REFRESH_KEY);
+  if (!refreshToken) {
+    throw new Error("NO_REFRESH_TOKEN");
+  }
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await axios.post<
+        ApiSuccessResponse<{ accessToken: string; refreshToken: string }>
+      >(`${baseURL}/auth/partner/refresh`, { refreshToken });
+      const { accessToken, refreshToken: newRefresh } = res.data.data;
+      localStorage.setItem(TOKEN_KEY, accessToken);
+      localStorage.setItem(REFRESH_KEY, newRefresh);
+      return accessToken;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
 
 // ─── Request: attach auth token ──────────────────────────────────────────────
 
@@ -57,26 +96,13 @@ apiClient.interceptors.response.use(
 
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
-      const refreshToken = localStorage.getItem(REFRESH_KEY);
-
-      if (refreshToken) {
-        try {
-          const res = await axios.post<
-            ApiSuccessResponse<{ accessToken: string; refreshToken: string }>
-          >(`${baseURL}/auth/partner/refresh`, { refreshToken });
-
-          const { accessToken, refreshToken: newRefresh } = res.data.data;
-          localStorage.setItem(TOKEN_KEY, accessToken);
-          localStorage.setItem(REFRESH_KEY, newRefresh);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          }
-          return apiClient(originalRequest);
-        } catch {
-          forceLogout();
+      try {
+        const accessToken = await refreshAccessToken();
+        if (originalRequest.headers) {
+          originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         }
-      } else {
+        return apiClient(originalRequest);
+      } catch {
         forceLogout();
       }
     }
@@ -97,6 +123,6 @@ apiClient.interceptors.response.use(
 function forceLogout() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
-  localStorage.removeItem("kadu_partners_identity");
+  localStorage.removeItem(IDENTITY_KEY);
   window.location.href = "/login";
 }

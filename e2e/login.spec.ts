@@ -16,29 +16,30 @@ test.describe("Login page", () => {
     await expect(
       page.getByRole("button", { name: "Log in with Phone" }),
     ).toBeVisible();
-    await expect(page.locator("#credential")).toBeVisible();
-    await expect(page.locator("#password")).toBeVisible();
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByLabel("Password")).toBeVisible();
   });
 
   test("email tab is active by default", async ({ page }) => {
-    await expect(page.locator("#credential")).toHaveAttribute(
+    await expect(
+      page.getByRole("button", { name: "Log in with Email" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Email")).toHaveAttribute(
       "placeholder",
       "Email address",
     );
   });
 
-  test("switches to phone tab and updates placeholder", async ({ page }) => {
+  test("switches to phone tab and shows the +231 prefix", async ({ page }) => {
     await page.getByRole("button", { name: "Log in with Phone" }).click();
-    await expect(page.locator("#credential")).toHaveAttribute(
+    await expect(
+      page.getByRole("button", { name: "Log in with Phone" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Phone number")).toHaveAttribute(
       "placeholder",
       "Phone number",
     );
-  });
-
-  test("shows country code selector on phone tab", async ({ page }) => {
-    await page.getByRole("button", { name: "Log in with Phone" }).click();
-    // Country code button — accessible name is "LR +231" (flag alt + code text)
-    await expect(page.getByRole("button", { name: /\+231/ })).toBeVisible();
+    await expect(page.getByText("+231")).toBeVisible();
   });
 
   // ── Submit guard ───────────────────────────────────────────────────────────
@@ -52,8 +53,8 @@ test.describe("Login page", () => {
   test("submit button enables when both fields are filled", async ({
     page,
   }) => {
-    await page.locator("#credential").fill("test@example.com");
-    await page.locator("#password").fill("TestPass123");
+    await page.getByLabel("Email").fill("test@example.com");
+    await page.getByLabel("Password").fill("TestPass123");
     await expect(page.getByRole("button", { name: "Log In" })).toBeEnabled();
   });
 
@@ -61,16 +62,15 @@ test.describe("Login page", () => {
 
   test("logs in with phone and redirects to dashboard", async ({ page }) => {
     await page.getByRole("button", { name: "Log in with Phone" }).click();
-    await page.locator("#credential").fill(TEST_CREDENTIALS.phone);
-    await page.locator("#password").fill(TEST_CREDENTIALS.password);
+    await page.getByLabel("Phone number").fill(TEST_CREDENTIALS.phone);
+    await page.getByLabel("Password").fill(TEST_CREDENTIALS.password);
     await page.getByRole("button", { name: "Log In" }).click();
     await expect(page).toHaveURL("/dashboard");
   });
 
   test("logs in with email and redirects to dashboard", async ({ page }) => {
-    // Email tab is default — fill directly
-    await page.locator("#credential").fill("partner@kadu.com");
-    await page.locator("#password").fill(TEST_CREDENTIALS.password);
+    await page.getByLabel("Email").fill(TEST_CREDENTIALS.email);
+    await page.getByLabel("Password").fill(TEST_CREDENTIALS.password);
     await page.getByRole("button", { name: "Log In" }).click();
     await expect(page).toHaveURL("/dashboard");
   });
@@ -78,11 +78,17 @@ test.describe("Login page", () => {
   // ── Password visibility toggle ─────────────────────────────────────────────
 
   test("password visibility toggle works", async ({ page }) => {
-    await expect(page.locator("#password")).toHaveAttribute("type", "password");
+    await expect(page.getByLabel("Password")).toHaveAttribute(
+      "type",
+      "password",
+    );
     await page.getByRole("button", { name: "Show password" }).click();
-    await expect(page.locator("#password")).toHaveAttribute("type", "text");
+    await expect(page.getByLabel("Password")).toHaveAttribute("type", "text");
     await page.getByRole("button", { name: "Hide password" }).click();
-    await expect(page.locator("#password")).toHaveAttribute("type", "password");
+    await expect(page.getByLabel("Password")).toHaveAttribute(
+      "type",
+      "password",
+    );
   });
 
   // ── Accessibility ──────────────────────────────────────────────────────────
