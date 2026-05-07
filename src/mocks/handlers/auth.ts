@@ -1,5 +1,5 @@
 import { http, HttpResponse, delay } from "msw";
-import { mockPartner } from "@/mocks/data";
+import { mockNonOnboardedPartner, mockPartner } from "@/mocks/data";
 
 const MOCK_TOKEN = "mock-access-token-partners";
 const MOCK_REFRESH = "mock-refresh-token-partners";
@@ -83,11 +83,37 @@ export const authHandlers = [
     });
   }),
 
-  // Accept invite + set password
-  http.post("/api/v1/auth/partner/invite/accept", async () => {
+  // Accept invite + set password — returns the partner so the client can
+  // hydrate the session in one round-trip.
+  http.post("/api/v1/auth/partner/invite/accept", async ({ request }) => {
     await delay(600);
+    let body: { token?: string; password?: string };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return HttpResponse.json(
+        { error: { code: "INVALID_BODY", message: "Body must be valid JSON", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (!body.token || body.token.trim().length === 0) {
+      return HttpResponse.json(
+        { error: { code: "INVALID_TOKEN", message: "Invite token is required", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (!body.password || body.password.length < 8) {
+      return HttpResponse.json(
+        { error: { code: "WEAK_PASSWORD", message: "Password must be at least 8 characters", retryable: false } },
+        { status: 400 },
+      );
+    }
     return HttpResponse.json({
-      data: { accessToken: MOCK_TOKEN, refreshToken: MOCK_REFRESH },
+      data: {
+        accessToken: MOCK_TOKEN,
+        refreshToken: MOCK_REFRESH,
+        partner: mockNonOnboardedPartner,
+      },
       meta: { requestId: "req_mock_invite", serverTime: new Date().toISOString() },
     });
   }),

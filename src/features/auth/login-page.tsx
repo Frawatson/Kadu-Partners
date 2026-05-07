@@ -11,7 +11,7 @@ import {
   Link,
   type Location,
 } from "react-router-dom";
-import { Eye, EyeOff, Loader2, ChevronDown } from "lucide-react";
+import { Loader2, ChevronDown } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth.store";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { KaduLogo } from "@/components/ui/kadu-logo";
 import { KaduPillInput } from "@/components/ui/kadu-pill-input";
 import { KaduPillButton } from "@/components/ui/kadu-pill-button";
+import { EyeToggle } from "@/components/ui/eye-toggle";
 import type { PartnerProfile } from "@/types/partner";
 import type { AppError } from "@/types/api";
 
@@ -206,18 +207,10 @@ export function LoginPage() {
             hasError={!!error}
             required
             suffix={
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="text-kadu-gray hover:text-kadu-navy transition-colors"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff className="h-[20px] w-[20px]" />
-                ) : (
-                  <Eye className="h-[20px] w-[20px]" />
-                )}
-              </button>
+              <EyeToggle
+                visible={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+              />
             }
           />
 

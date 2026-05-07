@@ -14,11 +14,11 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { Eye, EyeOff } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { KaduLogo } from "@/components/ui/kadu-logo";
 import { KaduPillInput } from "@/components/ui/kadu-pill-input";
 import { KaduPillButton } from "@/components/ui/kadu-pill-button";
+import { EyeToggle } from "@/components/ui/eye-toggle";
 import {
   PasswordStrengthMeter,
   evaluatePassword,
@@ -29,28 +29,6 @@ interface ResetPayload {
   token: string;
   currentPassword: string;
   newPassword: string;
-}
-
-interface EyeToggleProps {
-  visible: boolean;
-  onToggle: () => void;
-}
-
-function EyeToggle({ visible, onToggle }: EyeToggleProps) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="text-kadu-gray hover:text-kadu-navy transition-colors"
-      aria-label={visible ? "Hide password" : "Show password"}
-    >
-      {visible ? (
-        <EyeOff className="h-[20px] w-[20px]" />
-      ) : (
-        <Eye className="h-[20px] w-[20px]" />
-      )}
-    </button>
-  );
 }
 
 export function ResetPasswordPage() {
