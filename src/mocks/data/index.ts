@@ -76,6 +76,34 @@ export const mockPartner: PartnerProfile = {
   createdAt: "2026-02-15T10:00:00Z",
 };
 
+/**
+ * Second partner fixture — invited but hasn't completed the onboarding wizard.
+ * Phase 2 will gate the dashboard redirect on `setupProgress.profileComplete`.
+ * Required fields are populated with placeholders (the type requires them);
+ * Phase 2 may relax the type or add an explicit `onboardingComplete` flag.
+ */
+export const mockNonOnboardedPartner: PartnerProfile = {
+  id: "partner-002",
+  businessName: "",
+  businessPhone: "+231770007777",
+  businessType: "OTHER",
+  email: "new@partner.lr",
+  ownerName: "",
+  role: "OWNER",
+  status: "PENDING_REVIEW",
+  shopEnabled: false,
+  setupProgress: {
+    profileComplete: false,
+    photosUploaded: false,
+    catalogHasItems: false,
+    payoutMethodSet: false,
+    percentComplete: 0,
+  },
+  locations: [],
+  activeLocationId: "",
+  createdAt: "2026-05-01T10:00:00Z",
+};
+
 // ─── Catalog ─────────────────────────────────────────────────────────────────
 
 export const mockCategories: CatalogCategory[] = [

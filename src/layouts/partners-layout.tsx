@@ -3,8 +3,7 @@
  * UI matches Figma design for Kadu Partners portal.
  */
 
-import { Component, useState } from "react";
-import type { ErrorInfo, ReactNode } from "react";
+import { useState } from "react";
 import { Outlet, NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -15,7 +14,6 @@ import {
   Search,
   Bell,
   LogOut,
-  MapPin,
   Star,
   User,
   PanelLeftClose,
@@ -23,45 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
-
-// ─── Error Boundary ──────────────────────────────────────────────────────────
-
-class PageErrorBoundary extends Component<
-  { children: ReactNode },
-  { hasError: boolean; error: Error | null }
-> {
-  state = { hasError: false, error: null as Error | null };
-
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("[PageErrorBoundary]", error, info.componentStack);
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="flex flex-col items-center justify-center gap-4 py-24">
-          <h2 className="font-geist text-[20px] font-semibold text-[#292929]">
-            Something went wrong
-          </h2>
-          <p className="font-geist text-[14px] text-[#6B7280]">
-            {this.state.error?.message ?? "An unexpected error occurred."}
-          </p>
-          <button
-            onClick={() => this.setState({ hasError: false, error: null })}
-            className="cursor-pointer rounded-full bg-[#01132B] px-5 py-2 font-geist text-[14px] font-medium text-white hover:bg-[#0a2240]"
-          >
-            Try again
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+import { PageErrorBoundary } from "@/components/page-error-boundary";
 
 // ─── Nav Config ──────────────────────────────────────────────────────────────
 
@@ -77,7 +37,6 @@ const navItems: NavItem[] = [
   { label: "Catalog", path: "/catalog", icon: Package },
   { label: "Wallet", path: "/wallet", icon: Wallet },
   { label: "Shop Profile", path: "/shop-profile", icon: User },
-  { label: "Locations", path: "/locations", icon: MapPin },
   { label: "Reviews", path: "/reviews", icon: Star },
   { label: "Settings", path: "/settings", icon: Settings },
 ];

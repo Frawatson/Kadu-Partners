@@ -14,6 +14,9 @@ export default [
       ".lighthouseci/**",
       "playwright-report/**",
       "node_modules/**",
+      // Build artifacts emitted by `tsc -b` for vite.config.ts (gitignored).
+      "vite.config.js",
+      "vite.config.d.ts",
     ],
   },
 

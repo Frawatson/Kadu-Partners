@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -23,33 +22,26 @@
   --kadu-white: #fcfbfb;
   --kadu-border: #e5e7eb;
   --kadu-gray: #686b6a;
+  --kadu-description: #7a7a7a;
   --kadu-text: #01132b;
   --kadu-text-secondary: #686b6a;
+
+  /* Radii */
+  --kadu-radius-pill: 100px;
+  --kadu-radius-button: 53px;
+  --kadu-radius-card: 16px;
 
   /* Sidebar */
   --sidebar-width: 240px;
   --sidebar-collapsed-width: 64px;
 }
 
-/* ─── Font Faces ───────────────────────────────────────────────── */
-@font-face {
-  font-family: "Geist";
-  src: url("/fonts/Geist-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Geist";
-  src: url("/fonts/Geist-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Geist";
-  src: url("/fonts/Geist-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-display: swap;
-}
+/* ─── Font Faces ─────────────────────────────────────────────────
+   Geist & Inter are loaded via @fontsource-variable packages,
+   imported in src/main.tsx (variable family names: "Geist Variable",
+   "Inter Variable"). Satoshi has no fontsource package — drop the
+   woff2 files from Fontshare into public/fonts/ to activate them.
+*/
 @font-face {
   font-family: "Satoshi";
   src: url("/fonts/Satoshi-Regular.woff2") format("woff2");
@@ -86,14 +78,14 @@ body {
   height: 100%;
 }
 
-/* Headings use Geist */
+/* Headings default to Geist (variable). */
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  font-family: "Geist", system-ui, sans-serif;
+  font-family: "Geist Variable", "Geist", system-ui, sans-serif;
 }
 
 /* ─── Tailwind Utilities ───────────────────────────────────────── */
@@ -106,14 +98,19 @@ h6 {
   --color-kadu-white: var(--kadu-white);
   --color-kadu-border: var(--kadu-border);
   --color-kadu-gray: var(--kadu-gray);
+  --color-kadu-description: var(--kadu-description);
   --color-kadu-text: var(--kadu-text);
   --color-kadu-text-secondary: var(--kadu-text-secondary);
   --color-kadu-success: var(--kadu-success);
   --color-kadu-warning: var(--kadu-warning);
   --color-kadu-danger: var(--kadu-danger);
   --color-kadu-info: var(--kadu-info);
-  --font-geist: "Geist", system-ui, sans-serif;
+  --font-geist: "Geist Variable", "Geist", system-ui, sans-serif;
   --font-satoshi: "Satoshi", system-ui, sans-serif;
+  --font-inter: "Inter Variable", "Inter", system-ui, sans-serif;
+  --radius-pill: var(--kadu-radius-pill);
+  --radius-button: var(--kadu-radius-button);
+  --radius-card: var(--kadu-radius-card);
 }
 
 /* ─── Scrollbar ────────────────────────────────────────────────── */
