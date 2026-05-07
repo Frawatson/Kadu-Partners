@@ -1,8 +1,19 @@
 import { http, HttpResponse, delay } from "msw";
 import { mockNonOnboardedPartner, mockPartner } from "@/mocks/data";
+import type { PartnerProfile } from "@/types/partner";
 
 const MOCK_TOKEN = "mock-access-token-partners";
 const MOCK_REFRESH = "mock-refresh-token-partners";
+
+/**
+ * Tracks the partner the mock backend believes is "currently signed in"
+ * across requests within a session. Login resets to mockPartner;
+ * accept-invite resets to mockNonOnboardedPartner; onboarding submit
+ * replaces with the merged onboarded partner. /me echoes whichever is
+ * active. This lets e2e tests verify state-dependent flows (e.g. the
+ * onboarding gate) across page reloads.
+ */
+let activePartner: PartnerProfile = mockPartner;
 
 export const authHandlers = [
   // Login
@@ -25,6 +36,7 @@ export const authHandlers = [
       );
     }
 
+    activePartner = mockPartner;
     return HttpResponse.json({
       data: {
         accessToken: MOCK_TOKEN,
@@ -35,11 +47,12 @@ export const authHandlers = [
     });
   }),
 
-  // /auth/me — validate token on hydrate
+  // /auth/me — validate token on hydrate. Echoes whichever partner the
+  // mock backend believes is currently signed in (see `activePartner`).
   http.get("/api/v1/auth/partner/me", async () => {
     await delay(200);
     return HttpResponse.json({
-      data: mockPartner,
+      data: activePartner,
       meta: { requestId: "req_mock_me", serverTime: new Date().toISOString() },
     });
   }),
@@ -108,6 +121,7 @@ export const authHandlers = [
         { status: 400 },
       );
     }
+    activePartner = mockNonOnboardedPartner;
     return HttpResponse.json({
       data: {
         accessToken: MOCK_TOKEN,
@@ -118,11 +132,54 @@ export const authHandlers = [
     });
   }),
 
-  // Onboarding submit
-  http.post("/api/v1/auth/partner/onboarding", async () => {
+  // Onboarding submit — merges {firstName, lastName, phone, role} into the
+  // non-onboarded mock partner and flips setupProgress.profileComplete.
+  http.post("/api/v1/auth/partner/onboarding", async ({ request }) => {
     await delay(800);
+    let body: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      role?: string;
+    };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return HttpResponse.json(
+        { error: { code: "INVALID_BODY", message: "Body must be valid JSON", retryable: false } },
+        { status: 400 },
+      );
+    }
+    const firstName = body.firstName?.trim() ?? "";
+    const lastName = body.lastName?.trim() ?? "";
+    const phone = body.phone?.trim() ?? "";
+    const role = body.role?.trim() ?? "";
+    if (!firstName || !lastName || !phone || !role) {
+      return HttpResponse.json(
+        { error: { code: "VALIDATION_ERROR", message: "All fields are required", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (role !== "OWNER" && role !== "MANAGER") {
+      return HttpResponse.json(
+        { error: { code: "INVALID_ROLE", message: "Role must be OWNER or MANAGER", retryable: false } },
+        { status: 400 },
+      );
+    }
+    const updated: PartnerProfile = {
+      ...mockNonOnboardedPartner,
+      ownerName: `${firstName} ${lastName}`,
+      businessPhone: `+231${phone}`,
+      role,
+      setupProgress: {
+        ...mockNonOnboardedPartner.setupProgress,
+        profileComplete: true,
+        percentComplete: 25,
+      },
+    };
+    activePartner = updated;
     return HttpResponse.json({
-      data: { partner: mockPartner },
+      data: { partner: updated },
       meta: { requestId: "req_mock_onboard", serverTime: new Date().toISOString() },
     });
   }),

@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from "@/features/auth/forgot-password-page";
 import { ResetPasswordPage } from "@/features/auth/reset-password-page";
 import { InviteLandingPage } from "@/features/auth/invite-landing-page";
 import { CreateAccountPage } from "@/features/auth/create-account-page";
+import { OnboardingProfilePage } from "@/features/auth/onboarding-profile-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { OrdersPage } from "@/features/orders/orders-page";
 import { CatalogPage } from "@/features/catalog/catalog-page";
@@ -30,7 +31,21 @@ export function AppRoutes() {
         />
       </Route>
 
-      {/* ── Authenticated ── */}
+      {/* ── Authenticated — onboarding step (centered AuthLayout) ── */}
+      <Route
+        element={
+          <RequireAuth>
+            <AuthLayout />
+          </RequireAuth>
+        }
+      >
+        <Route
+          path="/onboarding/profile"
+          element={<OnboardingProfilePage />}
+        />
+      </Route>
+
+      {/* ── Authenticated — main app (sidebar + topbar) ── */}
       <Route
         element={
           <RequireAuth>
