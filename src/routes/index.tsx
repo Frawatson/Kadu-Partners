@@ -3,6 +3,8 @@ import { AuthLayout } from "@/layouts/auth-layout";
 import { PartnersLayout } from "@/layouts/partners-layout";
 import { RequireAuth } from "./require-auth";
 import { LoginPage } from "@/features/auth/login-page";
+import { ForgotPasswordPage } from "@/features/auth/forgot-password-page";
+import { ResetPasswordPage } from "@/features/auth/reset-password-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { OrdersPage } from "@/features/orders/orders-page";
 import { CatalogPage } from "@/features/catalog/catalog-page";
@@ -17,6 +19,8 @@ export function AppRoutes() {
       {/* ── Auth ── */}
       <Route element={<AuthLayout />}>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
 
       {/* ── Authenticated ── */}

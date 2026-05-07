@@ -53,6 +53,36 @@ export const authHandlers = [
     });
   }),
 
+  // Reset password (token from the email link)
+  http.post("/api/v1/auth/partner/reset-password", async ({ request }) => {
+    await delay(600);
+    let body: { token?: string; currentPassword?: string; newPassword?: string };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return HttpResponse.json(
+        { error: { code: "INVALID_BODY", message: "Body must be valid JSON", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (!body.token || body.token.trim().length === 0) {
+      return HttpResponse.json(
+        { error: { code: "INVALID_TOKEN", message: "Reset token is required", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (!body.newPassword || body.newPassword.length < 12) {
+      return HttpResponse.json(
+        { error: { code: "WEAK_PASSWORD", message: "New password must be at least 12 characters", retryable: false } },
+        { status: 400 },
+      );
+    }
+    return HttpResponse.json({
+      data: { ok: true },
+      meta: { requestId: "req_mock_reset", serverTime: new Date().toISOString() },
+    });
+  }),
+
   // Accept invite + set password
   http.post("/api/v1/auth/partner/invite/accept", async () => {
     await delay(600);

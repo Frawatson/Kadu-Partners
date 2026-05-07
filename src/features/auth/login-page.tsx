@@ -50,6 +50,16 @@ export function LoginPage() {
   const setSession = useAuthStore((s) => s.setSession);
   const setLocations = useLocationStore((s) => s.setLocations);
 
+  // Capture once on first render so a successful inner navigation doesn't
+  // hide the banner. The state lives in router history, so a fresh visit
+  // (no state) won't show the banner. A page refresh re-shows it — that's
+  // an accepted UX wart for now.
+  const [showResetBanner] = useState(
+    () =>
+      (routerLocation.state as { resetSuccess?: boolean } | null)
+        ?.resetSuccess === true,
+  );
+
   const [tab, setTab] = useState<LoginTab>("email");
   const [credential, setCredential] = useState("");
   const [password, setPassword] = useState("");
@@ -120,6 +130,16 @@ export function LoginPage() {
 
       {/* Card */}
       <div className="flex w-full flex-col gap-[30px]">
+        {/* One-time success banner after a password reset. */}
+        {showResetBanner && (
+          <div
+            role="status"
+            className="rounded-card bg-kadu-success/10 px-4 py-3 font-satoshi text-[14px] text-kadu-navy"
+          >
+            Password updated. Sign in with your new password.
+          </div>
+        )}
+
         {/* Tabs (toggle pattern — both tabs share a single form panel,
              so we use aria-pressed rather than the tablist/tabpanel pattern). */}
         <div className="flex h-[44px] items-end border-b border-[#E5E7EB]">
