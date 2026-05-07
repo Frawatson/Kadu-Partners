@@ -1,6 +1,12 @@
 /**
  * Page Error Boundary — catches render errors in protected route subtrees.
- * Wrapped around <Outlet /> in partners-layout.tsx.
+ *
+ * Wrapped around <Outlet /> in partners-layout.tsx. The boundary stays
+ * mounted across navigations (so descendant component state survives a
+ * route change). When `pathname` changes after the boundary has caught
+ * an error, the error is cleared automatically so the next page renders
+ * cleanly. Without this auto-reset, the user would have to click "Try
+ * again" to escape a sticky error state.
  */
 
 import { Component } from "react";
@@ -8,6 +14,8 @@ import type { ErrorInfo, ReactNode } from "react";
 
 interface Props {
   children: ReactNode;
+  /** When this changes after `hasError === true`, the boundary auto-resets. */
+  pathname?: string;
 }
 
 interface State {
@@ -27,6 +35,19 @@ export class PageErrorBoundary extends Component<Props, State> {
     console.error("[PageErrorBoundary]", error, info);
   }
 
+  componentDidUpdate(prevProps: Props) {
+    if (
+      this.state.hasError &&
+      prevProps.pathname !== this.props.pathname
+    ) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
+  private handleRetry = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -36,7 +57,8 @@ export class PageErrorBoundary extends Component<Props, State> {
             {this.state.error?.message ?? "An unexpected error occurred."}
           </p>
           <button
-            onClick={() => this.setState({ hasError: false, error: null })}
+            type="button"
+            onClick={this.handleRetry}
             className="mt-5 rounded-full bg-kadu-navy px-5 py-2.5 font-satoshi text-sm font-medium text-white hover:bg-[#0d2050] transition-colors"
           >
             Try again

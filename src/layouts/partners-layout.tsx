@@ -1,6 +1,10 @@
 /**
  * Partners Layout — sidebar + top bar + content.
- * UI matches Figma design for Kadu Partners portal.
+ * UI matches Figma design for Kadu Partners portal (frame 1080:711 dashboard).
+ *
+ * Topbar contains a store-switcher (left), notification bell + avatar (right).
+ * Phase 4 wires the store-switcher's actual menu; in Phase 3 it's a static
+ * button showing the active location's name.
  */
 
 import { useState } from "react";
@@ -11,16 +15,19 @@ import {
   Package,
   Wallet,
   Settings,
-  Search,
   Bell,
   LogOut,
   Star,
   User,
+  MapPin,
+  Store,
+  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
+import { useActiveLocation } from "@/stores/location.store";
 import { PageErrorBoundary } from "@/components/page-error-boundary";
 
 // ─── Nav Config ──────────────────────────────────────────────────────────────
@@ -37,6 +44,7 @@ const navItems: NavItem[] = [
   { label: "Catalog", path: "/catalog", icon: Package },
   { label: "Wallet", path: "/wallet", icon: Wallet },
   { label: "Shop Profile", path: "/shop-profile", icon: User },
+  { label: "Locations", path: "/locations", icon: MapPin },
   { label: "Reviews", path: "/reviews", icon: Star },
   { label: "Settings", path: "/settings", icon: Settings },
 ];
@@ -46,6 +54,7 @@ const navItems: NavItem[] = [
 export function PartnersLayout() {
   const partner = useAuthStore((s) => s.partner);
   const logout = useAuthStore((s) => s.logout);
+  const activeLocation = useActiveLocation();
   const navigate = useNavigate();
   const location = useLocation();
   const [hoveredPath, setHoveredPath] = useState<string | null>(null);
@@ -55,6 +64,16 @@ export function PartnersLayout() {
     logout();
     navigate("/login");
   };
+
+  // Active store label — prefer the active location, fall back to the partner's
+  // business name, then a generic placeholder. Non-onboarded partners have
+  // empty string fields, which `||` falls through correctly.
+  const storeLabel =
+    activeLocation?.name || partner?.businessName || "Select a store";
+
+  const partnerInitials = getInitials(
+    partner?.ownerName || partner?.businessName || "",
+  );
 
   return (
     <div className="flex h-screen overflow-hidden bg-[#F5F5F5]">
@@ -82,11 +101,11 @@ export function PartnersLayout() {
                 className="h-[34px] w-[34px] shrink-0 rounded-lg object-contain"
               />
               <div className="min-w-0">
-                <p className="font-geist text-[14px] font-semibold text-[#292929] truncate">
+                <p className="font-geist text-[14px] font-semibold text-kadu-text truncate">
                   Kadu Partners
                 </p>
-                <p className="font-geist text-[12px] text-[#7A7A7A] truncate">
-                  {partner?.businessName ?? "My Shop"}
+                <p className="font-geist text-[12px] text-kadu-description truncate">
+                  {partner?.businessName || "My Shop"}
                 </p>
               </div>
             </div>
@@ -94,9 +113,10 @@ export function PartnersLayout() {
 
           {/* Toggle button — always visible */}
           <button
+            type="button"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             onClick={() => setCollapsed((v) => !v)}
-            className="shrink-0 rounded-lg p-1.5 text-[#7A7A7A] transition-colors hover:bg-white hover:text-[#292929]"
+            className="shrink-0 rounded-lg p-1.5 text-kadu-description transition-colors hover:bg-white hover:text-kadu-text"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-[18px] w-[18px]" />
@@ -113,7 +133,7 @@ export function PartnersLayout() {
         >
           {/* Section header */}
           {!collapsed && (
-            <p className="mb-2 px-2 font-geist text-[10px] font-medium uppercase tracking-widest text-[#686B6A]">
+            <p className="mb-2 px-2 font-geist text-[10px] font-medium uppercase tracking-widest text-kadu-gray">
               Operations
             </p>
           )}
@@ -132,8 +152,8 @@ export function PartnersLayout() {
                     "flex items-center gap-2 rounded-[58px] px-2 py-2 font-geist text-[14px] font-medium transition-colors",
                     collapsed && "justify-center",
                     highlight
-                      ? "bg-white text-[#292929]"
-                      : "text-[#7A7A7A] hover:bg-white/50",
+                      ? "bg-white text-kadu-text"
+                      : "text-kadu-description hover:bg-white/50",
                   );
                 }}
               >
@@ -142,8 +162,10 @@ export function PartnersLayout() {
                   return (
                     <>
                       <item.icon
-                        className="h-[24px] w-[24px] shrink-0"
-                        color={highlight ? "#292929" : "#7A7A7A"}
+                        className={cn(
+                          "h-[24px] w-[24px] shrink-0",
+                          highlight ? "text-kadu-text" : "text-kadu-description",
+                        )}
                       />
                       {!collapsed && <span>{item.label}</span>}
                     </>
@@ -157,9 +179,10 @@ export function PartnersLayout() {
         {/* Logout */}
         <div className="border-t border-[#E5E7EB] px-2 py-3">
           <button
+            type="button"
             onClick={handleLogout}
             className={cn(
-              "flex w-full items-center gap-2 rounded-[58px] px-2 py-2 font-geist text-[14px] font-medium text-[#7A7A7A] transition-colors hover:bg-white hover:text-[#292929]",
+              "flex w-full items-center gap-2 rounded-[58px] px-2 py-2 font-geist text-[14px] font-medium text-kadu-description transition-colors hover:bg-white hover:text-kadu-text",
               collapsed && "justify-center",
             )}
           >
@@ -172,31 +195,45 @@ export function PartnersLayout() {
       {/* ── Main Area ── */}
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Top Bar */}
-        <header className="flex h-14 items-center justify-between border-b border-[#E5E7EB] bg-white px-6">
-          <div className="relative w-96">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search orders, items, customers"
-              className="h-9 w-full rounded-lg border border-[#E5E7EB] bg-gray-50 pl-10 pr-4 text-sm text-gray-700 placeholder:text-gray-400 focus:border-[#01132B] focus:outline-none focus:ring-1 focus:ring-[#01132B]"
-            />
-          </div>
+        <header className="flex h-[72px] items-center justify-between bg-white p-4">
+          {/* Store switcher (Phase 4 wires the dropdown menu — the
+              `aria-haspopup` / `aria-expanded` attributes will land then). */}
+          <button
+            type="button"
+            className="flex items-center gap-1 rounded-lg border border-[#e7e7e7] px-3 py-2 transition-colors hover:bg-gray-50"
+            aria-label={`Active store: ${storeLabel}`}
+          >
+            <Store className="size-6 text-kadu-text" aria-hidden />
+            <span className="font-geist text-[12px] font-medium text-kadu-text">
+              {storeLabel}
+            </span>
+            <ChevronDown className="size-6 text-kadu-text" aria-hidden />
+          </button>
 
-          <div className="flex items-center gap-4">
-            <button className="relative rounded-lg p-2 text-gray-500 hover:bg-gray-50 hover:text-gray-700">
-              <Bell className="h-5 w-5" />
-              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[#EF4444]" />
+          {/* Notifications + avatar */}
+          <div className="flex items-center">
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-lg text-kadu-text transition-colors hover:bg-gray-50"
+              aria-label="Notifications"
+            >
+              <Bell className="size-6" aria-hidden />
             </button>
-
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#01132B] text-xs font-medium text-white">
-              {partner?.businessName?.[0] ?? "P"}
-            </div>
+            <button
+              type="button"
+              className="flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-gray-50"
+              aria-label="Profile menu"
+            >
+              <span className="flex size-6 items-center justify-center rounded-full bg-kadu-navy text-[10px] font-medium text-white">
+                {partnerInitials}
+              </span>
+            </button>
           </div>
         </header>
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-6">
-          <PageErrorBoundary key={location.pathname}>
+          <PageErrorBoundary pathname={location.pathname}>
             <Outlet />
           </PageErrorBoundary>
         </main>

@@ -83,6 +83,7 @@ The current MSW handler does **not** verify the credential value — any 8+ char
 | `/catalog` | Catalog | 🔲 Placeholder |
 | `/wallet` | Wallet | 🔲 Placeholder |
 | `/shop-profile` | Shop Profile | 🔲 Placeholder |
+| `/locations` | Locations | 🔲 Placeholder |
 | `/reviews` | Reviews | 🔲 Placeholder |
 | `/settings` | Settings | 🔲 Placeholder |
 

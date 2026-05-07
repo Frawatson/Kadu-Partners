@@ -10,6 +10,21 @@
 
 - [H4 — `location.store` reads localStorage at module load](../high.md#h4) — multi-location management exposes the active-store selector; fix the store hydration here.
 
+## Heads-up from PR-3A
+
+PR-3A re-instated `/locations` as a sidebar item (the dashboard frame's
+sidebar shows it between Shop Profile and Reviews) and added a placeholder
+page back. **Two location-related UI surfaces exist now:**
+
+1. The topbar **store-switcher dropdown** — built in S4.9 below; matches
+   frame `1080:2968` ("Multi-Location Management - Dropwdown").
+2. The sidebar **`/locations` page** — placeholder today; this phase
+   needs to decide what page it renders. Plausible options: (a) the
+   "Multi-Location Management" detail view (also `1080:2968`), (b) the
+   "Shop Profile - Business Location" view (frame `1080:2213` /
+   `1080:2593`), or (c) a not-yet-designed dedicated index. **Designer
+   question raised**; default to option (a) until clarified.
+
 ## Screens
 
 ### Add New Store

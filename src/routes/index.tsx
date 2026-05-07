@@ -15,6 +15,7 @@ import { WalletPage } from "@/features/wallet/wallet-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { ReviewsPage } from "@/features/reviews/reviews-page";
 import { ShopProfilePage } from "@/features/shop-profile/shop-profile-page";
+import { LocationsPage } from "@/features/locations/locations-page";
 
 export function AppRoutes() {
   return (
@@ -58,8 +59,9 @@ export function AppRoutes() {
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/wallet" element={<WalletPage />} />
-        <Route path="/reviews" element={<ReviewsPage />} />
         <Route path="/shop-profile" element={<ShopProfilePage />} />
+        <Route path="/locations" element={<LocationsPage />} />
+        <Route path="/reviews" element={<ReviewsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
 
