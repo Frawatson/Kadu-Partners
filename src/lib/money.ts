@@ -22,13 +22,23 @@ export function formatCents(cents: number): string {
 
 /**
  * Parse a dollar string input to integer cents.
- * parseToCents("3.50")   → 350
- * parseToCents("1280.5") → 128050
- * Returns NaN if the input is not a valid number.
+ * Strips currency symbols and thousands separators; preserves a leading `-`.
+ *
+ * parseToCents("3.50")      → 350
+ * parseToCents("1280.5")    → 128050
+ * parseToCents("$1,280.50") → 128050
+ * parseToCents("-3.50")     → -350
+ * parseToCents("abc")       → null
+ *
+ * Returns null if the input cannot be parsed as a finite number.
  */
-export function parseToCents(dollarString: string): number {
-  const value = parseFloat(dollarString.replace(/[^0-9.]/g, ""));
-  if (isNaN(value)) return NaN;
+export function parseToCents(dollarString: string): number | null {
+  const trimmed = dollarString.trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/[^0-9.-]/g, "");
+  if (!cleaned) return null;
+  const value = parseFloat(cleaned);
+  if (!Number.isFinite(value)) return null;
   return Math.round(value * 100);
 }
 

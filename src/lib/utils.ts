@@ -10,9 +10,9 @@ export function formatDisplayId(uuid: string): string {
   return uuid.slice(0, 8).toUpperCase();
 }
 
-/** "John Doe" → "JD" */
+/** "John Doe" → "JD". Returns "?" for empty / whitespace-only / null / undefined. */
 export function getInitials(name: string): string {
-  if (!name) return "?";
+  if (!name?.trim()) return "?";
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();

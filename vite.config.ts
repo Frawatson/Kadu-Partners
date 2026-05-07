@@ -33,7 +33,9 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html", "json-summary"],
-      // Exclude non-testable boilerplate and generated files
+      // Coverage scope is intentionally narrow today: only files with specs.
+      // Each later phase widens the scope by removing entries from this list
+      // as it adds tests (target: 80% across the full src/ over time).
       exclude: [
         "node_modules/**",
         "src/test/**",
@@ -43,10 +45,21 @@ export default defineConfig({
         "src/main.tsx",
         "src/App.tsx",
         "dist/**",
+        // Untested today — re-include as tests land in later phases.
+        "src/components/**",
+        "src/features/**",
+        "src/layouts/**",
+        "src/routes/**",
+        "src/stores/**",
+        "src/lib/api-client.ts",
+        "src/lib/query-client.ts",
       ],
-      // TODO: Enable thresholds as coverage grows.
-      // Target is 80% across branches/functions/lines/statements.
-      // thresholds: { global: { branches: 80, functions: 80, lines: 80, statements: 80 } },
+      thresholds: {
+        branches: 60,
+        functions: 60,
+        lines: 60,
+        statements: 60,
+      },
     },
   },
 });
