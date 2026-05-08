@@ -6,18 +6,25 @@
  * between the KPI grid and the orders table.
  */
 
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, DollarSign, Hourglass, Star } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { formatCents } from "@/lib/money";
-import type { DashboardSummary } from "@/mocks/handlers/dashboard";
+import type {
+  DashboardSummary,
+  RevenueRange,
+} from "@/mocks/handlers/dashboard";
 import { SetupBanner } from "./components/setup-banner";
 import { KpiCard } from "./components/kpi-card";
 import { RecentOrdersTable } from "./components/recent-orders-table";
+import { RevenueTrendCard } from "./components/revenue-trend-card";
+import { LowStockAlertsCard } from "./components/low-stock-alerts-card";
 
-async function fetchSummary(): Promise<DashboardSummary> {
-  const res = await apiClient.get<DashboardSummary>("/dashboard/summary");
+async function fetchSummary(empty: boolean): Promise<DashboardSummary> {
+  const path = empty ? "/dashboard/summary?empty=1" : "/dashboard/summary";
+  const res = await apiClient.get<DashboardSummary>(path);
   return res.data;
 }
 
@@ -45,9 +52,15 @@ function describeLowStock(count: number): SubLabelDescriptor {
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isEmptyMode = searchParams.get("mock") === "empty";
+  // Local-only range toggle for now — the backend always returns 7-day data
+  // in PR-3c. PR-4+ wires the request param so this drives the query.
+  const [range, setRange] = useState<RevenueRange>("7d");
+
   const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["dashboard-summary"],
-    queryFn: fetchSummary,
+    queryKey: ["dashboard-summary", isEmptyMode],
+    queryFn: () => fetchSummary(isEmptyMode),
   });
 
   if (isLoading || !data) {
@@ -116,7 +129,14 @@ export function DashboardPage() {
         />
       </div>
 
-      {/* Phase 3C drops Revenue Trend + Low Stock Alerts here. */}
+      <div className="flex items-start gap-6">
+        <RevenueTrendCard
+          range={range}
+          points={data.revenueTrend.points}
+          onRangeChange={setRange}
+        />
+        <LowStockAlertsCard alerts={data.lowStockAlerts} />
+      </div>
 
       <RecentOrdersTable orders={data.recentOrders} />
     </div>
@@ -131,8 +151,15 @@ function DashboardSkeleton() {
       <div className="h-[150px] rounded-[8px] bg-[#fafafa]" />
       <div className="flex items-center gap-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[124px] flex-1 rounded-[8px] bg-[#fafafa]" />
+          <div
+            key={i}
+            className="h-[124px] flex-1 rounded-[8px] bg-[#fafafa]"
+          />
         ))}
+      </div>
+      <div className="flex items-start gap-6">
+        <div className="h-[420px] flex-1 rounded-[8px] bg-[#fafafa]" />
+        <div className="h-[420px] flex-1 rounded-[8px] bg-[#fafafa]" />
       </div>
       <div className="h-[450px] rounded-[8px] bg-[#fafafa]" />
     </div>
