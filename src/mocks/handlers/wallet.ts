@@ -226,6 +226,7 @@ export const walletHandlers = [
       });
     }
     const fee = calcFee(body.amount);
+    const now = new Date().toISOString();
     const record: WithdrawalRecord = {
       id: `wd-${Date.now()}`,
       amount: body.amount,
@@ -235,8 +236,22 @@ export const walletHandlers = [
       payoutMethod: method,
       status: "PROCESSING",
       reference: `WD-${Date.now().toString(36).toUpperCase()}`,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
+    // Decrement available balance by the gross amount (fee is platform-
+    // side; the partner's wallet sees the full debit).
+    mockWallet.availableBalance -= body.amount;
+    // Prepend a corresponding transaction so the user sees it in the
+    // history immediately on /wallet refresh.
+    mockTransactions.unshift({
+      id: `tx-${Date.now()}`,
+      type: "WITHDRAWAL",
+      description: `Withdrawal to ${method.label}`,
+      amount: -body.amount,
+      runningBalance: mockWallet.availableBalance,
+      currency: mockWallet.currency,
+      createdAt: now,
+    });
     return envelope<WithdrawalRecord>(record, { status: 201 });
   }),
 ];

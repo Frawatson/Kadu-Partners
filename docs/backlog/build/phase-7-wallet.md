@@ -237,4 +237,4 @@ PR-7A first because it owns the L4 currency fix that everything else depends on.
 
 - [x] PR-7A — Currency fix (L4 closed) + Wallet overview (W7.1 + W7.2)
 - [x] PR-7B — Payout methods management (W7.3)
-- [ ] PR-7C — Withdraw Funds + success state (W7.4)
+- [x] PR-7C — Withdraw Funds + success state (W7.4) — **Phase 7 complete**
