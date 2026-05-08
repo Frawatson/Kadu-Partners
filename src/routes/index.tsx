@@ -8,6 +8,11 @@ import { ResetPasswordPage } from "@/features/auth/reset-password-page";
 import { InviteLandingPage } from "@/features/auth/invite-landing-page";
 import { CreateAccountPage } from "@/features/auth/create-account-page";
 import { OnboardingProfilePage } from "@/features/auth/onboarding-profile-page";
+import { WizardLayout } from "@/features/stores/wizard/wizard-layout";
+import { Step1DetailsPage } from "@/features/stores/wizard/step-1-details";
+import { Step2ContactPage } from "@/features/stores/wizard/step-2-contact";
+import { Step3LocationsPage } from "@/features/stores/wizard/step-3-locations";
+import { StoreCreatedPage } from "@/features/stores/store-created-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { OrdersPage } from "@/features/orders/orders-page";
 import { CatalogPage } from "@/features/catalog/catalog-page";
@@ -44,6 +49,27 @@ export function AppRoutes() {
           path="/onboarding/profile"
           element={<OnboardingProfilePage />}
         />
+        <Route
+          path="/stores/new/success"
+          element={<StoreCreatedPage />}
+        />
+      </Route>
+
+      {/* ── Authenticated — Add Store wizard (own shell, no sidebar) ── */}
+      <Route
+        element={
+          <RequireAuth>
+            <WizardLayout />
+          </RequireAuth>
+        }
+      >
+        <Route
+          path="/stores/new"
+          element={<Navigate to="/stores/new/step-1" replace />}
+        />
+        <Route path="/stores/new/step-1" element={<Step1DetailsPage />} />
+        <Route path="/stores/new/step-2" element={<Step2ContactPage />} />
+        <Route path="/stores/new/step-3" element={<Step3LocationsPage />} />
       </Route>
 
       {/* ── Authenticated — main app (sidebar + topbar) ── */}
