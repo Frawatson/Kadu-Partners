@@ -166,11 +166,11 @@ No `*.test.ts` files exist despite Vitest, RTL, and a coverage script being wire
 
 ---
 
-## M9
+## M9 — RESOLVED (PR-5A)
 **`ReturnsPage` exists but is unrouted**
 
 - **Area:** layout
-- **Refs:** [src/features/returns/returns-page.tsx](../../src/features/returns/returns-page.tsx), [src/routes/index.tsx](../../src/routes/index.tsx), [src/layouts/partners-layout.tsx](../../src/layouts/partners-layout.tsx)
+- **Refs:** [src/routes/index.tsx](../../src/routes/index.tsx)
 
 ### Problem
 A `ReturnsPage` component exists but is not imported in the route tree and not in `navItems`. Users cannot reach it.
@@ -181,6 +181,12 @@ A `ReturnsPage` component exists but is not imported in the route tree and not i
 
 ### Acceptance
 - `ReturnsPage` is either reachable from the sidebar or removed from the repo.
+
+### Resolution
+PR-5A deleted `src/features/returns/returns-page.tsx` (and the empty
+parent directory). Returns is the third tab inside the Orders list per
+the design (frame `1258:9424`), not a separate page — so there's no
+route or sidebar entry to add.
 
 ---
 

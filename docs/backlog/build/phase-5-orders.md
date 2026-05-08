@@ -149,6 +149,18 @@
 - M9 and M10 are closed.
 - A partner can: see active orders → drill in → confirm items → confirm pickup → see success; review a contractor return request; submit an item removal request.
 
+## Recommended PR sequencing
+
+Sliced into three PRs to keep each landable:
+
+| PR | Tickets | Effort | Touches |
+|---|---|---|---|
+| **PR-5A** | O5.1 + O5.3 — Cleanup + Orders list shell | ~4h | delete `returns/`, new `orders-page.tsx`, tabs/toolbar/table components, placeholder `order-detail-page.tsx`, tests |
+| **PR-5B** | O5.2 + O5.4 + O5.5 + O5.6 — Dialog primitive + Order detail (default + confirming) + Pickup flow | ~8h | re-add `@radix-ui/react-dialog`, `kadu-dialog.tsx`, full order detail page, confirm-pickup dialog + success state |
+| **PR-5C** | O5.7 + O5.8 — Returns + item removal | ~5h | contractor-return panel, item-removal modal, MSW handler updates |
+
 ## Delivered
 
-_Add PR links here as tickets land._
+- [x] PR-5A — Orders list (shell + 4 tabs + table) + cleanup (M9 closed)
+- [ ] PR-5B — Dialog primitive + order detail + pickup flow
+- [ ] PR-5C — Returns + item removal

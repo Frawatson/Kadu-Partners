@@ -17,25 +17,28 @@ import type { OrderStatus } from "@/types/order";
 import { ORDER_STATUS_LABELS } from "@/types/order";
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
+// Pastel-pill treatment matching Figma 1254:1525 status column. Each row
+// is `bg + text` Tailwind classes that pair to read against the pill.
 
 const ORDER_STATUS_COLORS: Record<OrderStatus, string> = {
-  NEW: "bg-blue-100 text-blue-700",
-  FUNDED: "bg-emerald-100 text-emerald-700",
-  CONFIRMED: "bg-teal-100 text-teal-700",
-  PREPARING: "bg-amber-100 text-amber-700",
-  READY_FOR_PICKUP: "bg-green-100 text-green-700",
-  PICKED_UP: "bg-green-200 text-green-900",
-  CANCELLED: "bg-gray-100 text-gray-500",
-  RETURN_REQUESTED: "bg-orange-100 text-orange-700",
-  RETURN_CONFIRMED: "bg-green-100 text-green-700",
-  RETURN_REJECTED: "bg-red-100 text-red-700",
+  // Neutral states share the gray pill.
+  NEW: "bg-[#f4f4f4] text-[#686b6a]",
+  FUNDED: "bg-[#f4f4f4] text-[#686b6a]",
+  CONFIRMED: "bg-[#fff1d6] text-[#a06a04]",
+  PREPARING: "bg-[#fff1d6] text-[#a06a04]",
+  READY_FOR_PICKUP: "bg-[#fff1d6] text-[#a06a04]",
+  PICKED_UP: "bg-[#dcf6dc] text-[#1f7a3a]",
+  CANCELLED: "bg-[#f4f4f4] text-[#686b6a]",
+  RETURN_REQUESTED: "bg-[#fff8d6] text-[#7a5a0e]",
+  RETURN_CONFIRMED: "bg-[#dcf6dc] text-[#1f7a3a]",
+  RETURN_REJECTED: "bg-[#fde3e3] text-[#a31818]",
 };
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
   return (
     <span
       className={cn(
-        "inline-block rounded-full px-2.5 py-0.5 font-satoshi text-xs font-medium",
+        "inline-flex items-center rounded-full px-2.5 py-0.5 font-geist text-[12px] font-medium tracking-[-0.24px]",
         ORDER_STATUS_COLORS[status],
       )}
     >
