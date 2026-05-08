@@ -161,14 +161,15 @@ export const ordersHandlers = [
   // Return request: approve → RETURN_CONFIRMED
   http.post("/api/v1/orders/:id/return-request/approve", async ({ params }) => {
     await delay(400);
-    const order = findOrder(params.id as string);
-    if (!order) {
+    const idx = mockOrders.findIndex((o) => o.id === params.id);
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: "Order not found",
         status: 404,
       });
     }
+    const order = mockOrders[idx];
     if (order.status !== "RETURN_REQUESTED") {
       return envelopeError({
         code: "INVALID_STATE",
@@ -176,20 +177,23 @@ export const ordersHandlers = [
         status: 409,
       });
     }
-    return envelope<MaterialsOrder>(appendStatus(order, "RETURN_CONFIRMED"));
+    const updated = appendStatus(order, "RETURN_CONFIRMED");
+    mockOrders[idx] = updated;
+    return envelope<MaterialsOrder>(updated);
   }),
 
   // Return request: reject → RETURN_REJECTED
   http.post("/api/v1/orders/:id/return-request/reject", async ({ params }) => {
     await delay(400);
-    const order = findOrder(params.id as string);
-    if (!order) {
+    const idx = mockOrders.findIndex((o) => o.id === params.id);
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: "Order not found",
         status: 404,
       });
     }
+    const order = mockOrders[idx];
     if (order.status !== "RETURN_REQUESTED") {
       return envelopeError({
         code: "INVALID_STATE",
@@ -197,6 +201,8 @@ export const ordersHandlers = [
         status: 409,
       });
     }
-    return envelope<MaterialsOrder>(appendStatus(order, "RETURN_REJECTED"));
+    const updated = appendStatus(order, "RETURN_REJECTED");
+    mockOrders[idx] = updated;
+    return envelope<MaterialsOrder>(updated);
   }),
 ];

@@ -18,6 +18,7 @@ import { StoreCreatedPage } from "@/features/stores/store-created-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { OrdersPage } from "@/features/orders/orders-page";
 import { OrderDetailPage } from "@/features/orders/order-detail-page";
+import { OrderRemovalRequestPage } from "@/features/orders/order-removal-request-page";
 import { CatalogPage } from "@/features/catalog/catalog-page";
 import { WalletPage } from "@/features/wallet/wallet-page";
 import { SettingsPage } from "@/features/settings/settings-page";
@@ -88,6 +89,10 @@ export function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/:id" element={<OrderDetailPage />} />
+        <Route
+          path="/orders/:id/removal"
+          element={<OrderRemovalRequestPage />}
+        />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/wallet" element={<WalletPage />} />
         <Route path="/shop-profile" element={<ShopProfilePage />} />

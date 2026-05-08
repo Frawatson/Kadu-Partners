@@ -16,7 +16,7 @@
  */
 
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -91,6 +91,7 @@ export function OrderDetailPage() {
  */
 function OrderDetailBody({ order }: { order: MaterialsOrder }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [verifiedQty, setVerifiedQty] = useState<Record<string, number>>(() => {
     const seed: Record<string, number> = {};
@@ -183,6 +184,7 @@ function OrderDetailBody({ order }: { order: MaterialsOrder }) {
           setPickupConfirmed(false);
           setPickupOpen(true);
         }}
+        onViewRemovalRequest={() => navigate(`/orders/${order.id}/removal`)}
       />
 
       <ConfirmItemsDialog
@@ -270,6 +272,7 @@ interface DetailContentProps {
   onConfirmItems: () => void;
   onCancelOrder: () => void;
   onConfirmPickup: () => void;
+  onViewRemovalRequest: () => void;
 }
 
 function DetailContent({
@@ -281,10 +284,13 @@ function DetailContent({
   onConfirmItems,
   onCancelOrder,
   onConfirmPickup,
+  onViewRemovalRequest,
 }: DetailContentProps) {
   const isEditable = EDITABLE_STATUSES.includes(order.status);
   const canCancel = CANCELLABLE_STATUSES.includes(order.status);
   const canConfirmPickup = PICKUP_READY_STATUSES.includes(order.status);
+  const hasReturnRequest =
+    order.status === "RETURN_REQUESTED" && Boolean(order.returnRequest);
   const placedAt = formatDateTime(order.createdAt);
 
   const taxCents = 0; // No tax in mocks; design shows the row anyway.
@@ -324,6 +330,15 @@ function DetailContent({
               Confirm Pickup
             </button>
           )}
+          {hasReturnRequest && (
+            <button
+              type="button"
+              onClick={onViewRemovalRequest}
+              className="rounded-full bg-kadu-navy px-4 py-2 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark"
+            >
+              View Removal Request
+            </button>
+          )}
           {canCancel && (
             <button
               type="button"
@@ -352,6 +367,7 @@ function DetailContent({
         selected={selected}
         onSelectChange={onSelectChange}
         editable={isEditable}
+        compact={hasReturnRequest}
       />
 
       {isEditable && (

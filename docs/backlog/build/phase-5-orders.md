@@ -163,4 +163,4 @@ Sliced into three PRs to keep each landable:
 
 - [x] PR-5A — Orders list (shell + 4 tabs + table) + cleanup (M9 closed)
 - [x] PR-5B — Dialog primitive + order detail + pickup flow (M10 closed)
-- [ ] PR-5C — Returns + item removal
+- [x] PR-5C — Returns + item removal review

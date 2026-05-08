@@ -28,6 +28,12 @@ export interface OrderItemsTableProps {
   onSelectChange: (next: ReadonlySet<string>) => void;
   /** When false, hide checkboxes + render qty as text. */
   editable: boolean;
+  /**
+   * When true, drop the Verified Qty + Status columns. Used for the
+   * RETURN_REQUESTED variant (frame 1258:18777) where the design shows
+   * just ITEMS / QTY / BASE PRICE / TOTAL.
+   */
+  compact?: boolean;
 }
 
 export function OrderItemsTable({
@@ -37,6 +43,7 @@ export function OrderItemsTable({
   selected,
   onSelectChange,
   editable,
+  compact = false,
 }: OrderItemsTableProps) {
   const allIds = order.lineItems.map((li) => li.id);
   const allSelected =
@@ -108,10 +115,10 @@ export function OrderItemsTable({
               )}
               <ColHeader>Items</ColHeader>
               <ColHeader>QTY</ColHeader>
-              <ColHeader>Verified Qty</ColHeader>
+              {!compact && <ColHeader>Verified Qty</ColHeader>}
               <ColHeader>Base Price</ColHeader>
               <ColHeader>Total</ColHeader>
-              <ColHeader>Status</ColHeader>
+              {!compact && <ColHeader>Status</ColHeader>}
             </tr>
           </thead>
           <tbody>
@@ -121,6 +128,7 @@ export function OrderItemsTable({
                 item={li}
                 orderStatus={order.status}
                 editable={editable}
+                compact={compact}
                 isSelected={selected.has(li.id)}
                 onToggle={() => toggleOne(li.id)}
                 verifiedQty={verifiedQty[li.id] ?? li.quantity}
@@ -138,6 +146,7 @@ interface ItemRowProps {
   item: OrderLineItem;
   orderStatus: OrderStatus;
   editable: boolean;
+  compact: boolean;
   isSelected: boolean;
   onToggle: () => void;
   verifiedQty: number;
@@ -148,6 +157,7 @@ function ItemRow({
   item,
   orderStatus,
   editable,
+  compact,
   isSelected,
   onToggle,
   verifiedQty,
@@ -202,34 +212,38 @@ function ItemRow({
       <td className="px-4 py-4 align-middle font-geist text-[12px] text-kadu-text">
         {item.quantity}
       </td>
-      <td className="px-4 py-4 align-middle">
-        {editable ? (
-          <input
-            type="number"
-            min={0}
-            max={item.quantity}
-            step={1}
-            inputMode="numeric"
-            value={verifiedQty}
-            onChange={(e) => handleQtyChange(e.target.value)}
-            aria-label={`Verified quantity for ${item.itemName}`}
-            className="h-8 w-16 rounded-[6px] border border-[#eeeff2] bg-white px-2 text-center font-geist text-[12px] text-kadu-text outline-none transition-colors focus:border-kadu-navy"
-          />
-        ) : (
-          <span className="font-geist text-[12px] text-kadu-text">
-            {verifiedQty}
-          </span>
-        )}
-      </td>
+      {!compact && (
+        <td className="px-4 py-4 align-middle">
+          {editable ? (
+            <input
+              type="number"
+              min={0}
+              max={item.quantity}
+              step={1}
+              inputMode="numeric"
+              value={verifiedQty}
+              onChange={(e) => handleQtyChange(e.target.value)}
+              aria-label={`Verified quantity for ${item.itemName}`}
+              className="h-8 w-16 rounded-[6px] border border-[#eeeff2] bg-white px-2 text-center font-geist text-[12px] text-kadu-text outline-none transition-colors focus:border-kadu-navy"
+            />
+          ) : (
+            <span className="font-geist text-[12px] text-kadu-text">
+              {verifiedQty}
+            </span>
+          )}
+        </td>
+      )}
       <td className="px-4 py-4 align-middle font-geist text-[12px] text-kadu-text">
         {formatCents(item.unitPrice)}
       </td>
       <td className="px-4 py-4 align-middle font-geist text-[12px] font-medium text-kadu-text">
         {formatCents(total)}
       </td>
-      <td className="px-4 py-4 align-middle">
-        <StatusBadge status={orderStatus} />
-      </td>
+      {!compact && (
+        <td className="px-4 py-4 align-middle">
+          <StatusBadge status={orderStatus} />
+        </td>
+      )}
     </tr>
   );
 }
