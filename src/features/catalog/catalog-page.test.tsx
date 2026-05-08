@@ -12,6 +12,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -22,10 +23,24 @@ import { CatalogPage } from "./catalog-page";
 import { catalogHandlers } from "@/mocks/handlers/catalog";
 import { mockCategories, mockItems } from "@/mocks/data";
 import { envelope } from "@/mocks/envelope";
+import type { CatalogItem } from "@/types/catalog";
 
 const server = setupServer(...catalogHandlers);
 
+// MSW catalog handlers mutate mockItems on create/update/delete
+// (matches the orders pattern). Snapshot/restore between specs so each
+// test starts from the canonical fixture.
+const ITEMS_SNAPSHOT: CatalogItem[] = JSON.parse(
+  JSON.stringify(mockItems),
+) as CatalogItem[];
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeEach(() => {
+  mockItems.length = 0;
+  for (const i of ITEMS_SNAPSHOT) {
+    mockItems.push(JSON.parse(JSON.stringify(i)) as CatalogItem);
+  }
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
@@ -55,7 +70,7 @@ describe("CatalogPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /add product/i }),
-    ).toBeDisabled();
+    ).not.toBeDisabled();
   });
 
   it("loads the catalog list and renders a row per item", async () => {
@@ -203,5 +218,205 @@ describe("CatalogPage", () => {
     expect(
       (screen.getByLabelText(/stock status filter/i) as HTMLSelectElement).value,
     ).toBe("IN_STOCK");
+  });
+
+  it("clicking + Add Product opens the Add modal", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: /add product/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("dialog", { name: /add product/i }),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("submitting the Add modal POSTs the new product and shows it in the list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: /add product/i }));
+    const dialog = await screen.findByRole("dialog", {
+      name: /add product/i,
+    });
+    await user.type(within(dialog).getByLabelText(/item name/i), "Brand New Pipe");
+    await user.type(within(dialog).getByLabelText(/^price$/i), "9.99");
+    await user.type(within(dialog).getByLabelText(/^stock$/i), "10");
+    await user.selectOptions(
+      within(dialog).getByLabelText(/category/i),
+      mockCategories[0].id,
+    );
+
+    await user.click(within(dialog).getByRole("button", { name: /^save$/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    await waitFor(
+      () => {
+        expect(screen.getByText("Brand New Pipe")).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  it("clicking the row pencil opens the Edit modal pre-filled", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const target = mockItems[0];
+    await user.click(
+      screen.getByRole("button", { name: `Edit ${target.name}` }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /edit product/i,
+    });
+    expect(
+      (within(dialog).getByLabelText(/item name/i) as HTMLInputElement).value,
+    ).toBe(target.name);
+  });
+
+  it("editing a product PATCHes and refreshes the list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const target = mockItems[0];
+    await user.click(
+      screen.getByRole("button", { name: `Edit ${target.name}` }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /edit product/i,
+    });
+    const nameInput = within(dialog).getByLabelText(
+      /item name/i,
+    ) as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, "Renamed Pipe");
+
+    await user.click(within(dialog).getByRole("button", { name: /^save$/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    await waitFor(
+      () => {
+        expect(screen.getByText("Renamed Pipe")).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    expect(screen.queryByText(target.name)).not.toBeInTheDocument();
+  });
+
+  it("clicking the row trash opens the destructive delete confirmation", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const target = mockItems[0];
+    await user.click(
+      screen.getByRole("button", { name: `Delete ${target.name}` }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /delete this product\?/i,
+    });
+    const confirm = within(dialog).getByRole("button", {
+      name: /yes, delete/i,
+    });
+    expect(confirm.className).toContain("bg-kadu-danger");
+  });
+
+  it("confirming delete removes the row from the list", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const target = mockItems[0];
+    await user.click(
+      screen.getByRole("button", { name: `Delete ${target.name}` }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /delete this product\?/i,
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: /yes, delete/i }),
+    );
+
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    await waitFor(
+      () => {
+        expect(screen.queryByText(target.name)).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  it("cancelling delete keeps the row", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => expect(screen.getByRole("table")).toBeInTheDocument());
+
+    const target = mockItems[0];
+    await user.click(
+      screen.getByRole("button", { name: `Delete ${target.name}` }),
+    );
+
+    const dialog = await screen.findByRole("dialog", {
+      name: /delete this product\?/i,
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: /keep product/i }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText(target.name)).toBeInTheDocument();
+  });
+
+  it("renders an Add-your-first-product CTA inside the empty state", async () => {
+    server.use(
+      http.get("/api/v1/catalog", () =>
+        envelope({
+          items: [],
+          categories: mockCategories,
+          total: 0,
+          page: 1,
+          pageSize: 20,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() =>
+      expect(screen.getByText(/no products yet/i)).toBeInTheDocument(),
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /add your first product/i }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByRole("dialog", { name: /add product/i }),
+      ).toBeInTheDocument();
+    });
   });
 });

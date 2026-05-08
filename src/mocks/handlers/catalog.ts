@@ -29,10 +29,6 @@ interface CatalogList {
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
-function findItem(id: string): CatalogItem | undefined {
-  return mockItems.find((i) => i.id === id);
-}
-
 function deriveStockStatus(qty: number): StockStatus {
   if (qty <= 0) return "OUT_OF_STOCK";
   if (qty <= 5) return "LOW_STOCK";
@@ -102,9 +98,14 @@ export const catalogHandlers = [
   }),
 
   // Create
+  // Body extends CreateItemPayload with an optional `photos: string[]`
+  // (URLs already returned by /uploads/store-photo; the catalog modal
+  // uploads photos before submitting the create payload).
   http.post("/api/v1/catalog", async ({ request }) => {
     await delay(350);
-    const body = (await request.json()) as CreateItemPayload;
+    const body = (await request.json()) as CreateItemPayload & {
+      photos?: string[];
+    };
     const category = mockCategories.find((c) => c.id === body.categoryId);
     if (!category) {
       return envelopeError({
@@ -123,50 +124,71 @@ export const catalogHandlers = [
       price: body.price,
       stockQuantity: body.stockQuantity,
       stockStatus: deriveStockStatus(body.stockQuantity),
-      photos: [],
+      photos: body.photos ?? [],
       sku: body.sku,
       status: "ACTIVE",
       createdAt: now,
       updatedAt: now,
     };
+    // Prepend so the new row shows at the top of the list immediately.
+    mockItems.unshift(created);
     return envelope<CatalogItem>(created, { status: 201 });
   }),
 
   // Update
   http.patch("/api/v1/catalog/:id", async ({ params, request }) => {
     await delay(300);
-    const existing = findItem(params.id as string);
-    if (!existing) {
+    const idx = mockItems.findIndex((i) => i.id === params.id);
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: `Item ${params.id as string} not found`,
         status: 404,
       });
     }
-    const patch = (await request.json()) as UpdateItemPayload;
+    const patch = (await request.json()) as UpdateItemPayload & {
+      photos?: string[];
+    };
+    const existing = mockItems[idx];
+    // If the categoryId changes, update the denormalised categoryName too.
+    let categoryName = existing.categoryName;
+    if (patch.categoryId && patch.categoryId !== existing.categoryId) {
+      const next = mockCategories.find((c) => c.id === patch.categoryId);
+      if (!next) {
+        return envelopeError({
+          code: "INVALID_CATEGORY",
+          message: `Unknown categoryId: ${patch.categoryId}`,
+          status: 400,
+        });
+      }
+      categoryName = next.name;
+    }
     const merged: CatalogItem = {
       ...existing,
       ...patch,
+      categoryName,
       stockStatus:
         patch.stockQuantity !== undefined
           ? deriveStockStatus(patch.stockQuantity)
           : existing.stockStatus,
       updatedAt: new Date().toISOString(),
     };
+    mockItems[idx] = merged;
     return envelope<CatalogItem>(merged);
   }),
 
   // Delete
   http.delete("/api/v1/catalog/:id", async ({ params }) => {
     await delay(200);
-    const existing = findItem(params.id as string);
-    if (!existing) {
+    const idx = mockItems.findIndex((i) => i.id === params.id);
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: "Item not found",
         status: 404,
       });
     }
+    mockItems.splice(idx, 1);
     return envelopeNoContent();
   }),
 ];

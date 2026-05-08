@@ -251,4 +251,4 @@ PR-6A first — it's the user's primary entry into Catalog and is read-only safe
 _Add PR links here as tickets land._
 
 - [x] PR-6A — List page + toolbar + pagination + empty state (C6.1–C6.4)
-- [ ] PR-6B — Add/Edit modal + photo upload + delete (C6.5–C6.6)
+- [x] PR-6B — Add/Edit modal + photo upload + delete (C6.5–C6.6) — Phase 6 complete

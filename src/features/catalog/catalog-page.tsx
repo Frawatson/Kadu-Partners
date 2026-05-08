@@ -7,27 +7,38 @@
  * State (search, category, stockStatus, page) lives in URL search
  * params so deep-links + browser back/forward jump to the right view.
  *
- * Out of scope for PR-6A (lands in PR-6B):
- * - "+ Add Product" CTA opens the modal — currently a no-op placeholder.
- * - Pencil + trash row actions — currently disabled buttons.
- * - Price Range + Bulk Upload toolbar widgets — visual placeholders.
- * - Bulk-select via row checkboxes — visual only (no toolbar ever shows).
+ * PR-6B wiring:
+ *   - "+ Add Product" header CTA + edit pencil → AddEditProductDialog
+ *     (Figma 1080:1457 / 1562:4657). Submits POST /catalog or
+ *     PATCH /catalog/:id.
+ *   - Trash row action → KaduConfirmDialog (destructive) → DELETE
+ *     /catalog/:id.
+ *
+ * Out of scope (deferred):
+ *   - Price Range + Bulk Upload toolbar widgets — visual placeholders.
+ *   - Bulk-select via row checkboxes — visual only (no toolbar in any
+ *     frame yet).
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Loader2, Plus } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import { EmptyState } from "@/components/ui/empty-state";
+import { KaduConfirmDialog } from "@/components/ui/kadu-dialog";
 import type { AppError } from "@/types/api";
 import type {
   CatalogCategory,
   CatalogItem,
+  CreateItemPayload,
   StockStatus,
+  UpdateItemPayload,
 } from "@/types/catalog";
 import { CatalogTable } from "./components/catalog-table";
 import { CatalogToolbar } from "./components/catalog-toolbar";
 import { Pagination } from "./components/pagination";
+import { AddEditProductDialog } from "./components/add-edit-product-dialog";
 
 const PAGE_SIZE = 20;
 
@@ -77,6 +88,14 @@ async function fetchCatalog({
   return res.data;
 }
 
+type EditorState =
+  | { kind: "closed" }
+  | { kind: "add" }
+  | { kind: "edit"; item: CatalogItem };
+
+type CreatePayload = CreateItemPayload & { photos?: string[] };
+type UpdatePayload = UpdateItemPayload & { photos?: string[] };
+
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("q") ?? "";
@@ -92,9 +111,72 @@ export function CatalogPage() {
     categoryId.length > 0 ||
     stockStatus.length > 0;
 
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["catalog", search, categoryId, stockStatus, page],
     queryFn: () => fetchCatalog({ q: search, categoryId, stockStatus, page }),
+  });
+
+  const [editor, setEditor] = useState<EditorState>({ kind: "closed" });
+  const [deleting, setDeleting] = useState<CatalogItem | null>(null);
+  const [editorError, setEditorError] = useState<string | null>(null);
+
+  const invalidateCatalog = () => {
+    queryClient.invalidateQueries({ queryKey: ["catalog"] }).catch(() => {
+      /* invalidation is best-effort */
+    });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: async (payload: CreatePayload) => {
+      const res = await apiClient.post<CatalogItem>("/catalog", payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      invalidateCatalog();
+      setEditor({ kind: "closed" });
+      setEditorError(null);
+    },
+    onError: (err: AppError) => {
+      setEditorError(err.message || "Couldn't create the product.");
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: UpdatePayload;
+    }) => {
+      const res = await apiClient.patch<CatalogItem>(
+        `/catalog/${id}`,
+        patch,
+      );
+      return res.data;
+    },
+    onSuccess: () => {
+      invalidateCatalog();
+      setEditor({ kind: "closed" });
+      setEditorError(null);
+    },
+    onError: (err: AppError) => {
+      setEditorError(err.message || "Couldn't save your changes.");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`/catalog/${id}`);
+    },
+    onSuccess: () => {
+      invalidateCatalog();
+      setDeleting(null);
+    },
+    onError: (err: AppError) => {
+      console.error("[catalog] delete failed:", err.message);
+    },
   });
 
   const updateParams = (patch: Record<string, string | null>) => {
@@ -130,7 +212,31 @@ export function CatalogPage() {
   };
 
   const handleAddProduct = () => {
-    // Wired up in PR-6B.
+    setEditorError(null);
+    setEditor({ kind: "add" });
+  };
+  const handleEdit = (item: CatalogItem) => {
+    setEditorError(null);
+    setEditor({ kind: "edit", item });
+  };
+  const handleDelete = (item: CatalogItem) => {
+    setDeleting(item);
+  };
+
+  const handleEditorOpenChange = (next: boolean) => {
+    if (createMutation.isPending || updateMutation.isPending) return;
+    if (!next) {
+      setEditor({ kind: "closed" });
+      setEditorError(null);
+    }
+  };
+
+  const handleEditorSubmit = (payload: CreatePayload | UpdatePayload) => {
+    if (editor.kind === "add") {
+      createMutation.mutate(payload as CreatePayload);
+    } else if (editor.kind === "edit") {
+      updateMutation.mutate({ id: editor.item.id, patch: payload });
+    }
   };
 
   return (
@@ -147,10 +253,7 @@ export function CatalogPage() {
         <button
           type="button"
           onClick={handleAddProduct}
-          disabled
-          aria-disabled="true"
-          title="Add Product — coming in PR-6B"
-          className="inline-flex items-center gap-2 rounded-[8px] bg-kadu-navy px-4 py-2 font-geist text-[14px] font-medium text-white opacity-60 cursor-not-allowed"
+          className="inline-flex items-center gap-2 rounded-[8px] bg-kadu-navy px-4 py-2 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark"
         >
           <Plus aria-hidden className="size-4" />
           Add Product
@@ -173,6 +276,9 @@ export function CatalogPage() {
         error={error}
         data={data}
         hasActiveFilter={hasActiveFilter}
+        onAddFirstProduct={handleAddProduct}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
       />
 
       {data && data.total > 0 && (
@@ -183,6 +289,40 @@ export function CatalogPage() {
           onPageChange={handlePageChange}
         />
       )}
+
+      <AddEditProductDialog
+        open={editor.kind !== "closed"}
+        onOpenChange={handleEditorOpenChange}
+        mode={editor.kind === "edit" ? "edit" : "add"}
+        initial={editor.kind === "edit" ? editor.item : undefined}
+        categories={data?.categories ?? []}
+        isPending={
+          createMutation.isPending || updateMutation.isPending
+        }
+        errorMessage={editorError ?? undefined}
+        onSubmit={handleEditorSubmit}
+      />
+
+      <KaduConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(next) => {
+          if (deleteMutation.isPending) return;
+          if (!next) setDeleting(null);
+        }}
+        title="Delete this product?"
+        description={
+          deleting
+            ? `"${deleting.name}" will be removed from your catalog. This action cannot be undone.`
+            : "This action cannot be undone."
+        }
+        confirmLabel="Yes, delete"
+        cancelLabel="Keep product"
+        variant="destructive"
+        isPending={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleting) deleteMutation.mutate(deleting.id);
+        }}
+      />
     </div>
   );
 }
@@ -193,6 +333,9 @@ interface CatalogBodyProps {
   error: unknown;
   data: CatalogList | undefined;
   hasActiveFilter: boolean;
+  onAddFirstProduct: () => void;
+  onEdit: (item: CatalogItem) => void;
+  onDelete: (item: CatalogItem) => void;
 }
 
 function CatalogBody({
@@ -201,6 +344,9 @@ function CatalogBody({
   error,
   data,
   hasActiveFilter,
+  onAddFirstProduct,
+  onEdit,
+  onDelete,
 }: CatalogBodyProps) {
   if (isLoading) {
     return (
@@ -236,14 +382,24 @@ function CatalogBody({
       );
     }
     return (
-      <div className="flex min-h-[320px] items-center justify-center rounded-[8px] bg-white">
+      <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-[8px] bg-white">
         <EmptyState
           title="No products yet"
           description="Add your first product to start selling."
         />
+        <button
+          type="button"
+          onClick={onAddFirstProduct}
+          className="inline-flex items-center gap-2 rounded-[8px] bg-kadu-navy px-4 py-2 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark"
+        >
+          <Plus aria-hidden className="size-4" />
+          Add your first product
+        </button>
       </div>
     );
   }
 
-  return <CatalogTable items={data.items} />;
+  return (
+    <CatalogTable items={data.items} onEdit={onEdit} onDelete={onDelete} />
+  );
 }
