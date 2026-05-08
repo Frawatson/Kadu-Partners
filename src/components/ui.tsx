@@ -5,8 +5,10 @@
  * - StatusBadge — order status chip with color mapping
  * - PageHeader — consistent page title + subtitle + optional actions
  * - Spinner — loading indicator
- * - EmptyState — empty list placeholder
  * - ConfirmDialog — generic confirmation modal
+ *
+ * Note: <EmptyState> moved to src/components/ui/empty-state.tsx with a
+ * dashboard-aligned design.
  */
 
 import { Loader2 } from "lucide-react";
@@ -78,31 +80,6 @@ export function FullPageSpinner() {
   return (
     <div className="flex flex-1 items-center justify-center p-16">
       <Spinner className="h-8 w-8" />
-    </div>
-  );
-}
-
-// ─── Empty State ──────────────────────────────────────────────────────────────
-
-export function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-}: {
-  icon?: React.ReactNode;
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center py-16 text-center">
-      {icon && <div className="mb-3 text-kadu-gray/30">{icon}</div>}
-      <p className="font-geist text-base font-medium text-kadu-text">{title}</p>
-      {description && (
-        <p className="mt-1 max-w-sm font-satoshi text-sm text-kadu-gray">{description}</p>
-      )}
-      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
