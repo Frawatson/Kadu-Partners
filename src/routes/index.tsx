@@ -24,6 +24,9 @@ import { WalletPage } from "@/features/wallet/wallet-page";
 import { PayoutMethodsPage } from "@/features/wallet/payout-methods-page";
 import { WithdrawPage } from "@/features/wallet/withdraw-page";
 import { SettingsPage } from "@/features/settings/settings-page";
+import { SettingsGeneralPage } from "@/features/settings/settings-general-page";
+import { SettingsTeamPage } from "@/features/settings/settings-team-page";
+import { SettingsNotificationsPage } from "@/features/settings/settings-notifications-page";
 import { ReviewsPage } from "@/features/reviews/reviews-page";
 import { ShopProfilePage } from "@/features/shop-profile/shop-profile-page";
 
@@ -110,7 +113,15 @@ export function AppRoutes() {
           element={<Navigate to="/shop-profile" replace />}
         />
         <Route path="/reviews" element={<ReviewsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/settings" element={<SettingsPage />}>
+          <Route index element={<Navigate to="/settings/general" replace />} />
+          <Route path="general" element={<SettingsGeneralPage />} />
+          <Route path="team" element={<SettingsTeamPage />} />
+          <Route
+            path="notifications"
+            element={<SettingsNotificationsPage />}
+          />
+        </Route>
       </Route>
 
       {/* Catch-all */}

@@ -21,10 +21,9 @@ import { KaduPillButton } from "@/components/ui/kadu-pill-button";
 import { EyeToggle } from "@/components/ui/eye-toggle";
 import { useAuthStore } from "@/stores/auth.store";
 import { useLocationStore } from "@/stores/location.store";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth-constants";
 import type { AppError } from "@/types/api";
 import type { PartnerProfile } from "@/types/partner";
-
-const MIN_PASSWORD_LENGTH = 8;
 
 interface AcceptInviteResponse {
   accessToken: string;

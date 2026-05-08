@@ -1,5 +1,6 @@
 import { http, HttpResponse, delay } from "msw";
 import { mockNonOnboardedPartner, mockPartner } from "@/mocks/data";
+import { MIN_PASSWORD_LENGTH } from "@/lib/auth-constants";
 import type { PartnerProfile } from "@/types/partner";
 
 const MOCK_TOKEN = "mock-access-token-partners";
@@ -181,6 +182,54 @@ export const authHandlers = [
     return HttpResponse.json({
       data: { partner: updated },
       meta: { requestId: "req_mock_onboard", serverTime: new Date().toISOString() },
+    });
+  }),
+
+  // Change password from inside the app (Settings → General).
+  // Until H7 (auth handler hardening) lands, we don't have a real
+  // credential to compare against; we treat any current password
+  // shorter than 8 chars as wrong and accept anything ≥ 8 as the
+  // current password. The new password must clear MIN_PASSWORD_LENGTH.
+  http.post("/api/v1/auth/partner/password-change", async ({ request }) => {
+    await delay(450);
+    let body: { currentPassword?: string; newPassword?: string };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return HttpResponse.json(
+        { error: { code: "INVALID_BODY", message: "Body must be valid JSON", retryable: false } },
+        { status: 400 },
+      );
+    }
+    const current = body.currentPassword ?? "";
+    const next = body.newPassword ?? "";
+    if (current.length === 0 || next.length === 0) {
+      return HttpResponse.json(
+        { error: { code: "VALIDATION_ERROR", message: "Current and new password are required", retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (current.length < MIN_PASSWORD_LENGTH) {
+      return HttpResponse.json(
+        { error: { code: "INVALID_CURRENT_PASSWORD", message: "Current password is incorrect", retryable: false } },
+        { status: 401 },
+      );
+    }
+    if (next.length < MIN_PASSWORD_LENGTH) {
+      return HttpResponse.json(
+        { error: { code: "WEAK_PASSWORD", message: `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, retryable: false } },
+        { status: 400 },
+      );
+    }
+    if (next === current) {
+      return HttpResponse.json(
+        { error: { code: "SAME_PASSWORD", message: "New password must differ from the current one", retryable: false } },
+        { status: 400 },
+      );
+    }
+    return HttpResponse.json({
+      data: { ok: true },
+      meta: { requestId: "req_mock_password_change", serverTime: new Date().toISOString() },
     });
   }),
 

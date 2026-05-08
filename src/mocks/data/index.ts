@@ -2,6 +2,7 @@ import type { PartnerProfile, ShopLocation } from "@/types/partner";
 import type { CatalogCategory, CatalogItem } from "@/types/catalog";
 import type { MaterialsOrder } from "@/types/order";
 import type { Review } from "@/types/review";
+import type { SettingsGeneral } from "@/types/settings";
 import type { WalletSummary, Transaction, PayoutMethod } from "@/types/wallet";
 
 // ─── Shop Locations ──────────────────────────────────────────────────────────
@@ -491,3 +492,12 @@ export const mockReviews: Review[] = [
     createdAt: "2026-04-09T12:40:00Z",
   },
 ];
+
+// ─── Settings ─────────────────────────────────────────────────────────────────
+
+export const mockSettingsGeneral: SettingsGeneral = {
+  displayName: "Monrovia Hardware & Supply",
+  language: "en",
+  timezone: "Africa/Monrovia",
+  defaultCurrency: "USD",
+};
