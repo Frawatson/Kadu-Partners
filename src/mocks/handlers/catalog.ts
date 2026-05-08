@@ -12,6 +12,7 @@ import type {
   CatalogCategory,
   CatalogItem,
   CreateItemPayload,
+  StockStatus,
   UpdateItemPayload,
 } from "@/types/catalog";
 import { mockCategories, mockItems } from "@/mocks/data";
@@ -20,23 +21,84 @@ import { envelope, envelopeError, envelopeNoContent } from "@/mocks/envelope";
 interface CatalogList {
   items: CatalogItem[];
   categories: CatalogCategory[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
+
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
 
 function findItem(id: string): CatalogItem | undefined {
   return mockItems.find((i) => i.id === id);
 }
 
-function deriveStockStatus(qty: number): CatalogItem["stockStatus"] {
+function deriveStockStatus(qty: number): StockStatus {
   if (qty <= 0) return "OUT_OF_STOCK";
   if (qty <= 5) return "LOW_STOCK";
   return "IN_STOCK";
 }
 
+function isStockStatus(value: string): value is StockStatus {
+  return (
+    value === "IN_STOCK" || value === "LOW_STOCK" || value === "OUT_OF_STOCK"
+  );
+}
+
+function clampPositiveInt(raw: string | null, fallback: number, max: number) {
+  if (raw === null || raw === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return Math.min(max, Math.floor(parsed));
+}
+
 export const catalogHandlers = [
-  // List (items + categories)
-  http.get("/api/v1/catalog", async () => {
+  // List with optional ?categoryId=, ?stockStatus=, ?q=, ?page=, ?pageSize=
+  // The real backend will paginate server-side; we mirror the seam so the
+  // page component can ship the shape it'll use later.
+  http.get("/api/v1/catalog", async ({ request }) => {
     await delay(180);
-    return envelope<CatalogList>({ items: mockItems, categories: mockCategories });
+    const url = new URL(request.url);
+    const empty = url.searchParams.get("empty") === "1";
+    const q = url.searchParams.get("q")?.trim().toLowerCase() ?? "";
+    const categoryId = url.searchParams.get("categoryId") ?? "";
+    const stockStatusParam = url.searchParams.get("stockStatus");
+    const page = clampPositiveInt(url.searchParams.get("page"), 1, 100_000);
+    const pageSize = clampPositiveInt(
+      url.searchParams.get("pageSize"),
+      DEFAULT_PAGE_SIZE,
+      MAX_PAGE_SIZE,
+    );
+
+    if (stockStatusParam && !isStockStatus(stockStatusParam)) {
+      return envelopeError({
+        code: "INVALID_FILTER",
+        message: `Unknown stockStatus: ${stockStatusParam}`,
+        status: 400,
+      });
+    }
+
+    const source = empty ? [] : mockItems;
+    const filtered = source.filter((item) => {
+      if (categoryId && item.categoryId !== categoryId) return false;
+      if (stockStatusParam && item.stockStatus !== stockStatusParam) return false;
+      if (q.length > 0) {
+        const haystack = `${item.name} ${item.sku ?? ""}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const startIdx = (page - 1) * pageSize;
+    const paged = filtered.slice(startIdx, startIdx + pageSize);
+
+    return envelope<CatalogList>({
+      items: paged,
+      categories: mockCategories,
+      total: filtered.length,
+      page,
+      pageSize,
+    });
   }),
 
   // Create
