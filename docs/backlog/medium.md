@@ -190,11 +190,11 @@ route or sidebar entry to add.
 
 ---
 
-## M10
+## M10 — RESOLVED (PR-5B)
 **`ConfirmDialog` is not a real dialog**
 
 - **Area:** a11y · ui
-- **Refs:** [src/components/ui.tsx:132-165](../../src/components/ui.tsx#L132-L165)
+- **Refs:** [src/components/ui/kadu-dialog.tsx](../../src/components/ui/kadu-dialog.tsx)
 
 ### Problem
 A floating div without `role="dialog"`, `aria-modal`, focus trap, focus restore, or Escape-to-close. The README explicitly calls out pickup-confirmation flows as "immutable, requires strong confirm dialog". Today's component is unsafe for that.
@@ -207,3 +207,13 @@ A floating div without `role="dialog"`, `aria-modal`, focus trap, focus restore,
 - `axe-core` reports no a11y violations on the dialog.
 - Tab is trapped inside the dialog while open.
 - Closing returns focus to the trigger.
+
+### Resolution
+PR-5B added `@radix-ui/react-dialog` as a direct dep and built
+`KaduDialog` + `KaduConfirmDialog` in
+[src/components/ui/kadu-dialog.tsx](../../src/components/ui/kadu-dialog.tsx).
+The old fake `ConfirmDialog` in `src/components/ui.tsx` was deleted (no
+consumers). First real usages are the Cancel-Order confirmation
+(destructive variant) and the Confirm-Pickup flow on the Order Detail
+page. Radix gives us focus trap, scroll lock, Escape-to-close, focus
+return, and aria-modal/labelledby/describedby wiring out of the box.

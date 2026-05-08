@@ -78,25 +78,84 @@ export const ordersHandlers = [
     return envelope<MaterialsOrder>(order);
   }),
 
-  // Confirm pickup → status PICKED_UP
-  http.post("/api/v1/orders/:id/confirm-pickup", async ({ params }) => {
+  // Confirm items available → status PREPARING
+  // Body: { lineItems: { lineItemId, verifiedQuantity }[] } — partner has
+  // verified actual stock for each line item before pickup is offered.
+  http.post("/api/v1/orders/:id/confirm-items", async ({ params }) => {
     await delay(400);
-    const order = findOrder(params.id as string);
-    if (!order) {
+    const idx = mockOrders.findIndex((o) => o.id === params.id);
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: "Order not found",
         status: 404,
       });
     }
-    if (order.status !== "READY_FOR_PICKUP") {
+    const order = mockOrders[idx];
+    if (order.status !== "NEW" && order.status !== "FUNDED") {
       return envelopeError({
         code: "INVALID_STATE",
-        message: `Order is ${order.status}; pickup can only be confirmed when READY_FOR_PICKUP`,
+        message: `Order is ${order.status}; items can only be confirmed when NEW or FUNDED`,
         status: 409,
       });
     }
-    return envelope<MaterialsOrder>(appendStatus(order, "PICKED_UP"));
+    const updated = appendStatus(order, "PREPARING");
+    mockOrders[idx] = updated;
+    return envelope<MaterialsOrder>(updated);
+  }),
+
+  // Cancel order — partner-initiated. Allowed up to PREPARING.
+  http.post("/api/v1/orders/:id/cancel", async ({ params }) => {
+    await delay(400);
+    const idx = mockOrders.findIndex((o) => o.id === params.id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Order not found",
+        status: 404,
+      });
+    }
+    const order = mockOrders[idx];
+    const cancellable: OrderStatus[] = [
+      "NEW",
+      "FUNDED",
+      "CONFIRMED",
+      "PREPARING",
+    ];
+    if (!cancellable.includes(order.status)) {
+      return envelopeError({
+        code: "INVALID_STATE",
+        message: `Order is ${order.status}; cancellation is no longer possible`,
+        status: 409,
+      });
+    }
+    const updated = appendStatus(order, "CANCELLED");
+    mockOrders[idx] = updated;
+    return envelope<MaterialsOrder>(updated);
+  }),
+
+  // Confirm pickup → status PICKED_UP
+  http.post("/api/v1/orders/:id/confirm-pickup", async ({ params }) => {
+    await delay(400);
+    const idx = mockOrders.findIndex((o) => o.id === params.id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Order not found",
+        status: 404,
+      });
+    }
+    const order = mockOrders[idx];
+    if (order.status !== "READY_FOR_PICKUP" && order.status !== "PREPARING") {
+      return envelopeError({
+        code: "INVALID_STATE",
+        message: `Order is ${order.status}; pickup can only be confirmed when ready`,
+        status: 409,
+      });
+    }
+    const updated = appendStatus(order, "PICKED_UP");
+    mockOrders[idx] = updated;
+    return envelope<MaterialsOrder>(updated);
   }),
 
   // Return request: approve → RETURN_CONFIRMED
