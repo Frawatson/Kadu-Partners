@@ -1,24 +1,28 @@
 /**
- * Reviews handlers — list (paginated, filtered, with summary) + reply.
+ * Reviews handlers — list (paginated, filtered, with summary) + reply
+ * lifecycle (create / edit / delete).
  *
  * Phase 8 (Reviews) is the consumer. Mock data lives in `mocks/data` so
- * tests can snapshot/restore between cases (matches the wallet pattern).
+ * tests can snapshot/restore between cases (matches the wallet
+ * pattern). Mutations all update `mockReviews` in place so a subsequent
+ * GET reflects the persisted change — fixes the no-op POST bug from
+ * the earlier scaffold.
  *
  * NOTE(backend-shape): paths + query params are guesses against the
- * real Phase 8 backend contract. Reply edit/delete handlers land in
- * PR-8B; this file ships the list shape now so the page can render
- * against real data.
+ * real Phase 8 backend contract.
  */
 
 import { http, delay } from "msw";
 import { mockReviews } from "@/mocks/data";
-import { envelope, envelopeError } from "@/mocks/envelope";
-import type {
-  RatingDistribution,
-  Review,
-  ReviewListResponse,
-  ReviewRating,
-  ReviewSummary,
+import { envelope, envelopeError, envelopeNoContent } from "@/mocks/envelope";
+import {
+  MAX_REPLY_LENGTH,
+  type RatingDistribution,
+  type Review,
+  type ReviewListResponse,
+  type ReviewRating,
+  type ReviewReply,
+  type ReviewSummary,
 } from "@/types/review";
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -59,6 +63,37 @@ export function computeReviewSummary(reviews: Review[]): ReviewSummary {
 
 interface ReplyBody {
   text: string;
+}
+
+/**
+ * Validate + trim a reply body. Returns the trimmed text on success or
+ * an HttpResponse the handler should return immediately.
+ */
+function validateReplyText(
+  raw: unknown,
+): { ok: true; text: string } | { ok: false; response: Response } {
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    return {
+      ok: false,
+      response: envelopeError({
+        code: "INVALID_REPLY",
+        message: "Reply text is required",
+        status: 400,
+      }),
+    };
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length > MAX_REPLY_LENGTH) {
+    return {
+      ok: false,
+      response: envelopeError({
+        code: "INVALID_REPLY_LENGTH",
+        message: `Reply must be ${MAX_REPLY_LENGTH} characters or fewer`,
+        status: 400,
+      }),
+    };
+  }
+  return { ok: true, text: trimmed };
 }
 
 export const reviewsHandlers = [
@@ -113,30 +148,90 @@ export const reviewsHandlers = [
     });
   }),
 
-  // Reply handlers (POST only for now). PR-8B fixes the in-place
-  // mutation + adds PATCH/DELETE for the full edit lifecycle.
+  // Create a reply. Rejects if a reply already exists — partner should
+  // PATCH instead (the UI hides the Reply button once `reply` is set,
+  // so this is defence-in-depth).
   http.post("/api/v1/reviews/:id/reply", async ({ params, request }) => {
     await delay(300);
-    const review = mockReviews.find((r) => r.id === (params.id as string));
-    if (!review) {
+    const idx = mockReviews.findIndex((r) => r.id === (params.id as string));
+    if (idx < 0) {
       return envelopeError({
         code: "NOT_FOUND",
         message: "Review not found",
         status: 404,
       });
     }
-    const body = (await request.json()) as ReplyBody;
-    if (typeof body.text !== "string" || body.text.trim().length === 0) {
+    if (mockReviews[idx].reply) {
       return envelopeError({
-        code: "INVALID_REPLY",
-        message: "Reply text is required",
-        status: 400,
+        code: "ALREADY_REPLIED",
+        message: "You've already replied to this review. Edit it instead.",
+        status: 409,
       });
     }
-    const updated: Review = {
-      ...review,
-      reply: { text: body.text.trim(), createdAt: new Date().toISOString() },
+    const body = (await request.json()) as ReplyBody;
+    const validated = validateReplyText(body.text);
+    if (!validated.ok) return validated.response;
+    const reply: ReviewReply = {
+      text: validated.text,
+      createdAt: new Date().toISOString(),
     };
-    return envelope<Review>(updated);
+    mockReviews[idx] = { ...mockReviews[idx], reply };
+    return envelope<Review>(mockReviews[idx], { status: 201 });
+  }),
+
+  // Edit an existing reply. 404 if there's nothing to edit.
+  http.patch("/api/v1/reviews/:id/reply", async ({ params, request }) => {
+    await delay(300);
+    const idx = mockReviews.findIndex((r) => r.id === (params.id as string));
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Review not found",
+        status: 404,
+      });
+    }
+    const existingReply = mockReviews[idx].reply;
+    if (!existingReply) {
+      return envelopeError({
+        code: "NO_REPLY",
+        message: "No reply to edit",
+        status: 404,
+      });
+    }
+    const body = (await request.json()) as ReplyBody;
+    const validated = validateReplyText(body.text);
+    if (!validated.ok) return validated.response;
+    const reply: ReviewReply = {
+      ...existingReply,
+      text: validated.text,
+      updatedAt: new Date().toISOString(),
+    };
+    mockReviews[idx] = { ...mockReviews[idx], reply };
+    return envelope<Review>(mockReviews[idx]);
+  }),
+
+  // Remove an existing reply. 204 on success. 404 if there's nothing
+  // to delete (defensive — the UI hides the trash on un-replied rows).
+  http.delete("/api/v1/reviews/:id/reply", async ({ params }) => {
+    await delay(300);
+    const idx = mockReviews.findIndex((r) => r.id === (params.id as string));
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Review not found",
+        status: 404,
+      });
+    }
+    if (!mockReviews[idx].reply) {
+      return envelopeError({
+        code: "NO_REPLY",
+        message: "No reply to delete",
+        status: 404,
+      });
+    }
+    const next: Review = { ...mockReviews[idx] };
+    delete next.reply;
+    mockReviews[idx] = next;
+    return envelopeNoContent();
   }),
 ];

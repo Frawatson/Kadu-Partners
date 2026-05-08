@@ -48,3 +48,11 @@ export interface ReviewListResponse {
   page: number;
   pageSize: number;
 }
+
+/**
+ * Hard cap on reply length. The UI sets `maxLength` on the textarea +
+ * shows a `n/2000` counter; the server rejects anything longer with
+ * `INVALID_REPLY_LENGTH`. Lives here so both sides import the same
+ * value.
+ */
+export const MAX_REPLY_LENGTH = 2000;

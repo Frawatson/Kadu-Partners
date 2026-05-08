@@ -231,4 +231,4 @@ PR-8A first because the type + handler shape are prerequisites for the reply UI'
 ## Delivered
 
 - [x] PR-8A — Reviews list + aggregate header + rating filter + pagination (R8.1)
-- [ ] PR-8B — Reply create / edit / delete (R8.2)
+- [x] PR-8B — Reply create / edit / delete (R8.2) — **Phase 8 complete**

@@ -186,7 +186,7 @@ describe("ReviewsPage", () => {
     });
   });
 
-  it("renders an existing reply read-only on the list (PR-8B adds the controls)", async () => {
+  it("renders an existing reply with Edit + Delete controls", async () => {
     renderPage();
     await waitFor(() => {
       expect(
@@ -194,6 +194,12 @@ describe("ReviewsPage", () => {
       ).toBeInTheDocument();
     });
     expect(screen.getByText(/reply from your shop/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /edit reply to james k/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /delete reply to james k/i }),
+    ).toBeInTheDocument();
   });
 
   it("surfaces a server error inline (e.g. 500)", async () => {
@@ -219,6 +225,252 @@ describe("ReviewsPage", () => {
         screen.getByText(/we had a problem loading reviews/i),
       ).toBeInTheDocument();
     });
+  });
+});
+
+// ─── Reply lifecycle (PR-8B) ─────────────────────────────────────────────────
+
+describe("ReviewsPage — reply lifecycle", () => {
+  function findRowByName(name: string): HTMLElement {
+    const heading = screen.getByText(name);
+    const article = heading.closest("article");
+    if (!article) throw new Error(`expected article for ${name}`);
+    return article;
+  }
+
+  it("shows the Reply button on un-replied rows only", async () => {
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+    // Moses T. (rev-002) has no reply → Reply button.
+    const moses = findRowByName("Moses T.");
+    expect(
+      within(moses).getByRole("button", { name: /^reply$/i }),
+    ).toBeInTheDocument();
+    // James K. (rev-001) already replied → no Reply button.
+    const james = findRowByName("James K.");
+    expect(
+      within(james).queryByRole("button", { name: /^reply$/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("Post button stays disabled while the textarea is empty / whitespace", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+    const moses = findRowByName("Moses T.");
+    await user.click(within(moses).getByRole("button", { name: /^reply$/i }));
+
+    const submit = within(moses).getByRole("button", { name: /post reply/i });
+    expect(submit).toBeDisabled();
+    await user.type(within(moses).getByLabelText(/reply text/i), "   ");
+    expect(submit).toBeDisabled();
+  });
+
+  it("posts a reply, the row swaps to the reply block + Edit/Delete", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+
+    const moses = findRowByName("Moses T.");
+    await user.click(within(moses).getByRole("button", { name: /^reply$/i }));
+    await user.type(
+      within(moses).getByLabelText(/reply text/i),
+      "Thanks Moses — we'll add better signage.",
+    );
+    await user.click(within(moses).getByRole("button", { name: /post reply/i }));
+
+    // Wait for the form to close AND the reply block to render —
+    // i.e., the mutation has settled and the refetch has landed.
+    // Looking for the Edit-reply button is the cleanest proof:
+    // it only renders inside the read-only ReplyBlock.
+    await waitFor(
+      () => {
+        const row = findRowByName("Moses T.");
+        expect(
+          within(row).getByRole("button", {
+            name: /edit reply to moses t/i,
+          }),
+        ).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    const updatedRow = findRowByName("Moses T.");
+    expect(
+      within(updatedRow).getByText(/thanks moses — we'll add better signage/i),
+    ).toBeInTheDocument();
+    expect(
+      within(updatedRow).getByRole("button", { name: /delete reply to moses t/i }),
+    ).toBeInTheDocument();
+    // The persistence proof: mockReviews has the reply set in place.
+    const moses002 = mockReviews.find((r) => r.id === "rev-002");
+    expect(moses002?.reply?.text).toBe("Thanks Moses — we'll add better signage.");
+  });
+
+  it("Cancel closes the form without posting a reply", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+    const moses = findRowByName("Moses T.");
+    await user.click(within(moses).getByRole("button", { name: /^reply$/i }));
+    await user.type(within(moses).getByLabelText(/reply text/i), "draft");
+    await user.click(within(moses).getByRole("button", { name: /cancel/i }));
+
+    expect(within(moses).queryByLabelText(/reply text/i)).not.toBeInTheDocument();
+    expect(
+      within(moses).getByRole("button", { name: /^reply$/i }),
+    ).toBeInTheDocument();
+    // No reply persisted on the fixture row.
+    expect(
+      mockReviews.find((r) => r.id === "rev-002")?.reply,
+    ).toBeUndefined();
+  });
+
+  it("Edit pre-fills the form, saves the new text, and renders an (edited) badge", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("James K.")).toBeInTheDocument();
+    });
+
+    const james = findRowByName("James K.");
+    await user.click(
+      within(james).getByRole("button", { name: /edit reply to james k/i }),
+    );
+    const textarea = within(james).getByLabelText(/reply text/i);
+    expect(textarea).toHaveValue(
+      "Thanks James — glad we could get you in and out quickly!",
+    );
+    await user.clear(textarea);
+    await user.type(textarea, "Thanks James — see you next time!");
+    await user.click(within(james).getByRole("button", { name: /save reply/i }));
+
+    // Wait for the refetch to land — the (edited) badge only renders
+    // when the server's `updatedAt` field is set on the reply.
+    await waitFor(
+      () => {
+        const row = findRowByName("James K.");
+        expect(within(row).getByText(/\(edited\)/i)).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    const updatedRow = findRowByName("James K.");
+    expect(
+      within(updatedRow).getByText(/see you next time/i),
+    ).toBeInTheDocument();
+    // Server side: updatedAt got bumped.
+    expect(
+      mockReviews.find((r) => r.id === "rev-001")?.reply?.updatedAt,
+    ).toBeTruthy();
+  });
+
+  it("Delete → confirm → reply disappears and Reply button reappears", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("James K.")).toBeInTheDocument();
+    });
+
+    const james = findRowByName("James K.");
+    await user.click(
+      within(james).getByRole("button", { name: /delete reply to james k/i }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: /delete your reply\?/i,
+    });
+    await user.click(within(dialog).getByRole("button", { name: /yes, delete/i }));
+
+    await waitFor(
+      () => {
+        const row = findRowByName("James K.");
+        expect(
+          within(row).queryByText(/reply from your shop/i),
+        ).not.toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    expect(
+      within(findRowByName("James K.")).getByRole("button", { name: /^reply$/i }),
+    ).toBeInTheDocument();
+    expect(mockReviews.find((r) => r.id === "rev-001")?.reply).toBeUndefined();
+  });
+
+  it("Cancel on the delete dialog leaves the reply intact", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("James K.")).toBeInTheDocument();
+    });
+    const james = findRowByName("James K.");
+    await user.click(
+      within(james).getByRole("button", { name: /delete reply to james k/i }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: /delete your reply\?/i,
+    });
+    await user.click(within(dialog).getByRole("button", { name: /^cancel$/i }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(
+      within(findRowByName("James K.")).getByText(
+        /glad we could get you in and out quickly/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("surfaces an ALREADY_REPLIED 409 inline (defence-in-depth on POST)", async () => {
+    const { http } = await import("msw");
+    const { envelopeError } = await import("@/mocks/envelope");
+    server.use(
+      http.post("/api/v1/reviews/:id/reply", async () =>
+        envelopeError({
+          code: "ALREADY_REPLIED",
+          message: "You've already replied to this review. Edit it instead.",
+          status: 409,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+    const moses = findRowByName("Moses T.");
+    await user.click(within(moses).getByRole("button", { name: /^reply$/i }));
+    await user.type(within(moses).getByLabelText(/reply text/i), "Thanks");
+    await user.click(within(moses).getByRole("button", { name: /post reply/i }));
+
+    await waitFor(
+      () => {
+        expect(
+          within(moses).getByText(/you've already replied to this review/i),
+        ).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    // Form is still open so the partner can dismiss + retry.
+    expect(within(moses).getByLabelText(/reply text/i)).toBeInTheDocument();
+  });
+
+  it("character counter reflects the textarea length", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("Moses T.")).toBeInTheDocument();
+    });
+    const moses = findRowByName("Moses T.");
+    await user.click(within(moses).getByRole("button", { name: /^reply$/i }));
+    expect(within(moses).getByText("0 / 2000")).toBeInTheDocument();
+    await user.type(within(moses).getByLabelText(/reply text/i), "hello");
+    expect(within(moses).getByText("5 / 2000")).toBeInTheDocument();
   });
 });
 
