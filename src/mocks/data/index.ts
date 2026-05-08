@@ -1,6 +1,7 @@
 import type { PartnerProfile, ShopLocation } from "@/types/partner";
 import type { CatalogCategory, CatalogItem } from "@/types/catalog";
 import type { MaterialsOrder } from "@/types/order";
+import type { Review } from "@/types/review";
 import type { WalletSummary, Transaction, PayoutMethod } from "@/types/wallet";
 
 // ─── Shop Locations ──────────────────────────────────────────────────────────
@@ -395,5 +396,98 @@ export const mockPayoutMethods: PayoutMethod[] = [
     provider: "MTN Liberia",
     phoneNumber: "+231770001234",
     isDefault: true,
+  },
+];
+
+// ─── Reviews ──────────────────────────────────────────────────────────────────
+
+export const mockReviews: Review[] = [
+  {
+    id: "rev-001",
+    rating: 5,
+    reviewerName: "James K.",
+    comment: "Got my plumbing parts fast. Pickup was easy and Emmanuel was helpful.",
+    createdAt: "2026-04-21T11:00:00Z",
+    reply: {
+      text: "Thanks James — glad we could get you in and out quickly!",
+      createdAt: "2026-04-21T13:30:00Z",
+    },
+  },
+  {
+    id: "rev-002",
+    rating: 4,
+    reviewerName: "Moses T.",
+    comment: "Good wire stock — the shop was a bit tricky to find behind the church.",
+    createdAt: "2026-04-19T15:00:00Z",
+  },
+  {
+    id: "rev-003",
+    rating: 5,
+    reviewerName: "Rebecca M.",
+    comment: "Exactly the paint I needed and the price was fair. Will come back.",
+    createdAt: "2026-04-18T09:30:00Z",
+  },
+  {
+    id: "rev-004",
+    rating: 3,
+    reviewerName: "Sarah W.",
+    comment: "Order was fine but ready-for-pickup notice came later than promised.",
+    createdAt: "2026-04-17T14:15:00Z",
+  },
+  {
+    id: "rev-005",
+    rating: 5,
+    reviewerName: "John D.",
+    comment: "Best hardware shop in Sinkor. The cement was fresh.",
+    createdAt: "2026-04-16T10:00:00Z",
+  },
+  {
+    id: "rev-006",
+    rating: 2,
+    reviewerName: "Patience G.",
+    comment: "PVC fittings were the wrong size despite my order saying 2 inch. Took two trips to sort out.",
+    createdAt: "2026-04-15T16:45:00Z",
+  },
+  {
+    id: "rev-007",
+    rating: 4,
+    reviewerName: "Emmanuel B.",
+    comment: "Solid selection. Staff knew their stock and could recommend alternatives.",
+    createdAt: "2026-04-14T11:20:00Z",
+  },
+  {
+    id: "rev-008",
+    rating: 5,
+    reviewerName: "David K.",
+    comment: "Picked up a full plumbing kit in 10 minutes flat. Top service.",
+    createdAt: "2026-04-13T08:50:00Z",
+  },
+  {
+    id: "rev-009",
+    rating: 1,
+    reviewerName: "Faith N.",
+    comment: "Order was marked picked up before I even got there. Lost half the items.",
+    createdAt: "2026-04-12T17:00:00Z",
+  },
+  {
+    id: "rev-010",
+    rating: 4,
+    reviewerName: "Joseph T.",
+    comment: "Decent prices on electrical wire. Storefront could use better signage.",
+    createdAt: "2026-04-11T13:10:00Z",
+  },
+  {
+    id: "rev-011",
+    rating: 5,
+    reviewerName: "Mary S.",
+    comment: "Friendly counter staff and the contractor app pickup code worked first try.",
+    createdAt: "2026-04-10T09:25:00Z",
+  },
+  {
+    id: "rev-012",
+    rating: 3,
+    reviewerName: "Princess H.",
+    comment: "Stock was good but the wait at the counter was long during lunch hour.",
+    createdAt: "2026-04-09T12:40:00Z",
   },
 ];
