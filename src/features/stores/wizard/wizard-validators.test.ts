@@ -1,9 +1,24 @@
 import { describe, expect, it } from "vitest";
+import { buildDefaultHours, type WizardHours } from "./wizard-context";
 import {
   isStep1Valid,
   isStep2Valid,
   isStep3Valid,
+  isStep4Valid,
+  isStep5Valid,
 } from "./wizard-validators";
+
+function allClosed(): WizardHours {
+  return {
+    SUN: { open: false },
+    MON: { open: false },
+    TUE: { open: false },
+    WED: { open: false },
+    THU: { open: false },
+    FRI: { open: false },
+    SAT: { open: false },
+  };
+}
 
 describe("isStep1Valid", () => {
   it("returns true with all required fields filled", () => {
@@ -149,5 +164,69 @@ describe("isStep3Valid", () => {
         state: "Montserrado",
       }),
     ).toBe(false);
+  });
+});
+
+describe("isStep4Valid", () => {
+  it("accepts the seeded weekday-open defaults", () => {
+    expect(isStep4Valid({ hours: buildDefaultHours() })).toBe(true);
+  });
+
+  it("rejects when hours field is missing", () => {
+    expect(isStep4Valid({})).toBe(false);
+  });
+
+  it("rejects when every day is closed", () => {
+    expect(isStep4Valid({ hours: allClosed() })).toBe(false);
+  });
+
+  it("rejects when an open day is missing openTime", () => {
+    const hours = allClosed();
+    hours.MON = { open: true, closeTime: "17:00" };
+    expect(isStep4Valid({ hours })).toBe(false);
+  });
+
+  it("rejects when close time is before open time", () => {
+    const hours = allClosed();
+    hours.MON = { open: true, openTime: "17:00", closeTime: "09:00" };
+    expect(isStep4Valid({ hours })).toBe(false);
+  });
+
+  it("rejects when close time equals open time", () => {
+    const hours = allClosed();
+    hours.MON = { open: true, openTime: "09:00", closeTime: "09:00" };
+    expect(isStep4Valid({ hours })).toBe(false);
+  });
+
+  it("accepts a single day open with valid times", () => {
+    const hours = allClosed();
+    hours.WED = { open: true, openTime: "10:30", closeTime: "20:00" };
+    expect(isStep4Valid({ hours })).toBe(true);
+  });
+
+  it("rejects when a closed day has invalid times but no open days", () => {
+    // Closed-day times are ignored; only the all-closed rule fails.
+    const hours = allClosed();
+    hours.SUN = { open: false, openTime: "09:00", closeTime: "08:00" };
+    expect(isStep4Valid({ hours })).toBe(false);
+  });
+});
+
+describe("isStep5Valid", () => {
+  it("rejects an empty/missing photos array", () => {
+    expect(isStep5Valid({})).toBe(false);
+    expect(isStep5Valid({ photos: [] })).toBe(false);
+  });
+
+  it("accepts at least one photo URL", () => {
+    expect(isStep5Valid({ photos: ["/uploads/storefront-1.jpg"] })).toBe(true);
+  });
+
+  it("accepts multiple photo URLs", () => {
+    expect(
+      isStep5Valid({
+        photos: ["/uploads/a.jpg", "/uploads/b.jpg", "/uploads/c.jpg"],
+      }),
+    ).toBe(true);
   });
 });

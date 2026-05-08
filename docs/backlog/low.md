@@ -77,11 +77,11 @@ Default to `type="button"`. Make submit explicit at the call site.
 
 ---
 
-## L5
+## L5 — RESOLVED (PR-4B)
 **API client timeout hardcoded at 15s**
 
 - **Area:** api
-- **Refs:** [src/lib/api-client.ts:26](../../src/lib/api-client.ts#L26)
+- **Refs:** [src/lib/api-client.ts](../../src/lib/api-client.ts)
 
 ### Problem
 File uploads (catalog photos, return-evidence photos in `ReturnRequest`) will time out on slow connections. The app explicitly targets Liberia, where connectivity varies.
@@ -92,6 +92,12 @@ File uploads (catalog photos, return-evidence photos in `ReturnRequest`) will ti
 
 ### Acceptance
 - Upload requests can run beyond 15s without aborting.
+
+### Resolution
+PR-4B added `apiUpload(path, file, opts)` with `UPLOAD_TIMEOUT_MS = 90_000`
+(90s). The default 15s on `apiClient` is unchanged for normal JSON requests;
+multipart uploads use the helper and inherit the longer timeout. Per-request
+timeout overrides via `config.timeout` already worked through axios.
 
 ---
 

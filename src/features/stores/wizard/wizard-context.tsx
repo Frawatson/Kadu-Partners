@@ -17,6 +17,58 @@ import {
 } from "react";
 import { useAuthStore } from "@/stores/auth.store";
 
+/**
+ * 7 days, in the order shown in the design (Sunday first).
+ */
+export const WIZARD_DAYS = [
+  "SUN",
+  "MON",
+  "TUE",
+  "WED",
+  "THU",
+  "FRI",
+  "SAT",
+] as const;
+
+export type WizardDay = (typeof WIZARD_DAYS)[number];
+
+/**
+ * Per-day open/close pair. Stored as 24h "HH:MM" so comparisons are
+ * lexicographic and the backend gets a stable shape.
+ */
+export interface WizardHoursEntry {
+  open: boolean;
+  openTime?: string;
+  closeTime?: string;
+}
+
+export type WizardHours = Record<WizardDay, WizardHoursEntry>;
+
+/**
+ * Seeded into a fresh wizard payload so Step 4 visually mirrors the
+ * design (weekends closed, Mon–Fri open 9–5) without requiring the user
+ * to flip every weekday toggle. Lives in the context module so the
+ * provider can apply it at session-storage read time without pulling in
+ * the validator module (would otherwise be a circular import).
+ */
+export function buildDefaultHours(): WizardHours {
+  const closed: WizardHoursEntry = { open: false };
+  const weekday: WizardHoursEntry = {
+    open: true,
+    openTime: "09:00",
+    closeTime: "17:00",
+  };
+  return {
+    SUN: { ...closed },
+    MON: { ...weekday },
+    TUE: { ...weekday },
+    WED: { ...weekday },
+    THU: { ...weekday },
+    FRI: { ...weekday },
+    SAT: { ...closed },
+  };
+}
+
 export interface WizardData {
   // Step 1 — Store Details
   storeName?: string;
@@ -35,11 +87,25 @@ export interface WizardData {
   country?: string;
   city?: string;
   state?: string;
+  // Step 4 — Hours (per-day open + start/end)
+  hours?: WizardHours;
+  // Step 5 — Photos (URLs returned by the upload endpoint)
+  photos?: string[];
 }
+
+type WizardUpdater =
+  | Partial<WizardData>
+  | ((prev: WizardData) => Partial<WizardData>);
 
 interface WizardContextValue {
   data: WizardData;
-  update: (patch: Partial<WizardData>) => void;
+  /**
+   * Apply a patch (object) or a function that receives the current
+   * data and returns a patch. The function form is required when
+   * concurrent updates need to read the latest state — e.g. multiple
+   * uploads finishing in parallel and each appending a photo URL.
+   */
+  update: (patch: WizardUpdater) => void;
   reset: () => void;
 }
 
@@ -48,15 +114,18 @@ const WizardContext = createContext<WizardContextValue | null>(null);
 const STORAGE_PREFIX = "kadu_partners_wizard_";
 
 function readFromStorage(key: string): WizardData {
+  // Hours defaults are seeded so Step 4 shows the weekday-open layout
+  // from the start; the user can untouched-click Next if it suits them.
+  const seed: WizardData = { hours: buildDefaultHours() };
   try {
     const raw = sessionStorage.getItem(key);
-    if (!raw) return {};
+    if (!raw) return seed;
     const parsed = JSON.parse(raw);
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as WizardData)
-      : {};
+    if (typeof parsed !== "object" || parsed === null) return seed;
+    const stored = parsed as WizardData;
+    return { ...seed, ...stored };
   } catch {
-    return {};
+    return seed;
   }
 }
 
@@ -89,8 +158,11 @@ export function WizardProvider({ children }: WizardProviderProps) {
     }
   }, [storageKey, data]);
 
-  const update = useCallback((patch: Partial<WizardData>) => {
-    setData((prev) => ({ ...prev, ...patch }));
+  const update = useCallback((patch: WizardUpdater) => {
+    setData((prev) => {
+      const resolved = typeof patch === "function" ? patch(prev) : patch;
+      return { ...prev, ...resolved };
+    });
   }, []);
 
   const reset = useCallback(() => {
@@ -99,7 +171,7 @@ export function WizardProvider({ children }: WizardProviderProps) {
     } catch {
       /* ignore */
     }
-    setData({});
+    setData({ hours: buildDefaultHours() });
   }, [storageKey]);
 
   const value = useMemo<WizardContextValue>(

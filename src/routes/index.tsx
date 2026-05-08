@@ -12,6 +12,8 @@ import { WizardLayout } from "@/features/stores/wizard/wizard-layout";
 import { Step1DetailsPage } from "@/features/stores/wizard/step-1-details";
 import { Step2ContactPage } from "@/features/stores/wizard/step-2-contact";
 import { Step3LocationsPage } from "@/features/stores/wizard/step-3-locations";
+import { Step4HoursPage } from "@/features/stores/wizard/step-4-hours";
+import { Step5PhotosPage } from "@/features/stores/wizard/step-5-photos";
 import { StoreCreatedPage } from "@/features/stores/store-created-page";
 import { DashboardPage } from "@/features/dashboard/dashboard-page";
 import { OrdersPage } from "@/features/orders/orders-page";
@@ -70,6 +72,8 @@ export function AppRoutes() {
         <Route path="/stores/new/step-1" element={<Step1DetailsPage />} />
         <Route path="/stores/new/step-2" element={<Step2ContactPage />} />
         <Route path="/stores/new/step-3" element={<Step3LocationsPage />} />
+        <Route path="/stores/new/step-4" element={<Step4HoursPage />} />
+        <Route path="/stores/new/step-5" element={<Step5PhotosPage />} />
       </Route>
 
       {/* ── Authenticated — main app (sidebar + topbar) ── */}

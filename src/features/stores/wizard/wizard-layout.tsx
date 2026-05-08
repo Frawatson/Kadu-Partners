@@ -1,14 +1,13 @@
 /**
- * Wizard shell — Figma 1382:2312 / 1382:13461 / 1383:13832 etc.
+ * Wizard shell — Figma 1382:2312 / 1382:13461 / 1383:13832 / 1383:14023 / 1383:14243.
  *
  * Centred 499px column with the Kadû icon, "Add a new store" heading,
  * "Step N of M: <Title>" subtitle, the step's <Outlet />, and a footer
  * with Cancel + Next/Create Store. Provides the <WizardProvider> so
  * step components can read & write shared form data.
  *
- * NOTE(phase-4b): only steps 1-3 are wired here. PR-4b adds step-4
- * (Hours) and step-5 (Photos), at which point STEPS will grow and
- * the final-step submit moves to step-5.
+ * Steps 4 (Hours) and 5 (Photos) need a wider canvas than the
+ * 499px-pill column used by steps 1-3 — they switch to a max-3xl card.
  */
 
 import { Loader2 } from "lucide-react";
@@ -23,22 +22,28 @@ import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { ShopLocation } from "@/types/partner";
 import type { AppError } from "@/types/api";
-import { useWizard, WizardProvider, type WizardData } from "./wizard-context";
+import {
+  WIZARD_DAYS,
+  useWizard,
+  WizardProvider,
+  type WizardData,
+} from "./wizard-context";
 import {
   isStep1Valid,
   isStep2Valid,
   isStep3Valid,
+  isStep4Valid,
+  isStep5Valid,
 } from "./wizard-validators";
 
 interface StepConfig {
   path: string;
   title: string;
   validator: (data: WizardData) => boolean;
+  /** Steps 4-5 break out of the 499px pill column for wider content. */
+  wide?: boolean;
 }
 
-// PR-4a steps. PR-4b extends this list with steps 4 + 5; the
-// "current step is final" logic below uses the array length so it
-// adapts automatically.
 const STEPS: readonly StepConfig[] = [
   {
     path: "/stores/new/step-1",
@@ -55,10 +60,60 @@ const STEPS: readonly StepConfig[] = [
     title: "Locations",
     validator: isStep3Valid,
   },
+  {
+    path: "/stores/new/step-4",
+    title: "Hours",
+    validator: isStep4Valid,
+    wide: true,
+  },
+  {
+    path: "/stores/new/step-5",
+    title: "Photos",
+    validator: isStep5Valid,
+    wide: true,
+  },
 ];
 
 const TOTAL_DESIGNED_STEPS = 5; // The subtitle reads "Step N of 5".
 const SUCCESS_PATH = "/stores/new/success";
+
+/**
+ * Map the flat wizard payload to the ShopLocation shape the backend
+ * (and our MSW mocks) expect.
+ */
+function buildSubmitPayload(data: WizardData): Partial<ShopLocation> & {
+  category?: string;
+  description?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+} {
+  return {
+    name: data.storeName,
+    category: data.category,
+    description: data.description,
+    contactPerson: data.contactPerson,
+    contactEmail: data.contactEmail,
+    contactPhone: data.contactPhone,
+    address: {
+      line1: data.addressLine1 ?? "",
+      line2: data.addressLine2,
+      city: data.city ?? "",
+      county: data.state,
+      country: data.country ?? "Liberia",
+    },
+    hours: WIZARD_DAYS.map((day) => {
+      const entry = data.hours?.[day];
+      return {
+        day,
+        open: entry?.open ?? false,
+        openTime: entry?.openTime,
+        closeTime: entry?.closeTime,
+      };
+    }),
+    photos: data.photos ?? [],
+  };
+}
 
 export function WizardLayout() {
   return (
@@ -80,7 +135,10 @@ function WizardShell() {
 
   const submitMutation = useMutation({
     mutationFn: async (payload: WizardData) => {
-      const res = await apiClient.post<ShopLocation>("/stores", payload);
+      const res = await apiClient.post<ShopLocation>(
+        "/stores",
+        buildSubmitPayload(payload),
+      );
       return res.data;
     },
     onSuccess: () => {
@@ -137,8 +195,14 @@ function WizardShell() {
         </div>
       </div>
 
-      {/* Form column */}
-      <div className="mx-auto mt-[44px] flex w-[499px] max-w-[calc(100vw-2rem)] flex-col gap-6 pb-12">
+      {/* Form column — narrow (499px) for steps 1-3, wider (max-3xl) for steps 4-5. */}
+      <div
+        className={cn(
+          "mx-auto mt-[44px] flex flex-col gap-6 pb-12",
+          "max-w-[calc(100vw-2rem)]",
+          currentStep.wide ? "w-full max-w-3xl" : "w-[499px]",
+        )}
+      >
         <Outlet />
 
         <div className="flex gap-4">

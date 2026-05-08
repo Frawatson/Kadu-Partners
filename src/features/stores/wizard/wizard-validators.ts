@@ -7,8 +7,10 @@
  */
 
 import type { WizardData } from "./wizard-context";
+import { WIZARD_DAYS } from "./wizard-context";
 
 const MIN_PHONE_DIGITS = 7;
+const MIN_PHOTOS = 1;
 
 function isLikelyEmail(value: string | undefined): boolean {
   if (!value) return false;
@@ -54,4 +56,33 @@ export function isStep3Valid(d: WizardData): boolean {
     isNonEmpty(d.city) &&
     isNonEmpty(d.state)
   );
+}
+
+/**
+ * Step 4 — Hours.
+ *
+ * Rules: at least one day open, and every open day has both times set
+ * with `closeTime > openTime` (lexicographic compare on "HH:MM" works
+ * because both are 5-char zero-padded 24h strings).
+ */
+export function isStep4Valid(d: WizardData): boolean {
+  const hours = d.hours;
+  if (!hours) return false;
+
+  let anyOpen = false;
+  for (const day of WIZARD_DAYS) {
+    const entry = hours[day];
+    if (!entry?.open) continue;
+    anyOpen = true;
+    if (!entry.openTime || !entry.closeTime) return false;
+    if (entry.closeTime <= entry.openTime) return false;
+  }
+  return anyOpen;
+}
+
+/**
+ * Step 5 — Photos. At least one storefront photo URL.
+ */
+export function isStep5Valid(d: WizardData): boolean {
+  return Array.isArray(d.photos) && d.photos.length >= MIN_PHOTOS;
 }

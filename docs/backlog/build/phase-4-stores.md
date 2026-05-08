@@ -306,6 +306,6 @@ PR-4A first because it's the user's primary entry into store creation. PR-4B fil
 
 _Add PR links here as tickets land._
 
-- [ ] PR-4A — Wizard shell + Steps 1-3 + success
-- [ ] PR-4B — Step 4 (Hours) + Step 5 (Photos) + L5 fix
+- [x] PR-4A — Wizard shell + Steps 1-3 + success (commit `4fd6f49`)
+- [x] PR-4B — Step 4 (Hours) + Step 5 (Photos) + L5 fix
 - [ ] PR-4C — Shop Profile + Multi-Location dropdown + H4 + /locations redirect

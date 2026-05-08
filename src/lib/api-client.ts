@@ -126,3 +126,36 @@ function forceLogout() {
   localStorage.removeItem(IDENTITY_KEY);
   window.location.href = "/login";
 }
+
+// ─── Upload helper (L5) ──────────────────────────────────────────────────────
+// File uploads need a longer timeout than the default 15s — slow Liberian
+// connections can take 60s+ for a single image. Reuses `apiClient` so the
+// auth + refresh + envelope-unwrap behaviour all carry over.
+
+export const UPLOAD_TIMEOUT_MS = 90_000;
+
+/**
+ * POST a single file as multipart/form-data with a 90s timeout.
+ *
+ * Always returns the unwrapped success-envelope `data`. The Axios
+ * interceptor unwraps `{ data, meta }` for us, so the call site just
+ * gets the body it expects.
+ */
+export async function apiUpload<TResponse>(
+  path: string,
+  file: File,
+  opts: { fieldName?: string; signal?: AbortSignal } = {},
+): Promise<TResponse> {
+  const form = new FormData();
+  form.append(opts.fieldName ?? "file", file);
+
+  const res = await apiClient.post<TResponse>(path, form, {
+    timeout: UPLOAD_TIMEOUT_MS,
+    headers: {
+      // Let the browser set the multipart boundary automatically.
+      "Content-Type": "multipart/form-data",
+    },
+    signal: opts.signal,
+  });
+  return res.data;
+}

@@ -100,4 +100,15 @@ export const storesHandlers = [
       { status: 201 },
     );
   }),
+
+  // Pre-create photo upload — used by the Add Store wizard before a store
+  // id exists. The real backend will likely return a presigned URL pair;
+  // for mocks we just echo a fake URL.
+  http.post("/api/v1/uploads/store-photo", async () => {
+    await delay(600);
+    return envelope<{ url: string }>(
+      { url: `/mock/uploads/draft-${Date.now()}-${crypto.randomUUID()}.jpg` },
+      { status: 201 },
+    );
+  }),
 ];

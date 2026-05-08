@@ -9,7 +9,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axios from "axios";
-import { refreshAccessToken } from "./api-client";
+import { apiClient, apiUpload, refreshAccessToken, UPLOAD_TIMEOUT_MS } from "./api-client";
 
 const TOKEN_KEY = "kadu_partners_access_token";
 const REFRESH_KEY = "kadu_partners_refresh_token";
@@ -105,5 +105,50 @@ describe("refreshAccessToken", () => {
 
     await expect(refreshAccessToken()).rejects.toThrow("NO_REFRESH_TOKEN");
     expect(post).not.toHaveBeenCalled();
+  });
+});
+
+describe("apiUpload (L5)", () => {
+  it("posts multipart form data with the 90s upload timeout", async () => {
+    const post = vi
+      .spyOn(apiClient, "post")
+      .mockResolvedValueOnce({ data: { url: "/uploads/x.jpg" } } as never);
+
+    const file = new File(["hello"], "x.jpg", { type: "image/jpeg" });
+    const result = await apiUpload<{ url: string }>("/uploads/store-photo", file);
+
+    expect(result).toEqual({ url: "/uploads/x.jpg" });
+    expect(post).toHaveBeenCalledTimes(1);
+    const [path, body, config] = post.mock.calls[0];
+    expect(path).toBe("/uploads/store-photo");
+    expect(body).toBeInstanceOf(FormData);
+    expect((body as FormData).get("file")).toBe(file);
+    expect(config?.timeout).toBe(UPLOAD_TIMEOUT_MS);
+    expect(UPLOAD_TIMEOUT_MS).toBeGreaterThan(60_000);
+  });
+
+  it("propagates the AbortSignal so callers can cancel an in-flight upload", async () => {
+    const post = vi
+      .spyOn(apiClient, "post")
+      .mockResolvedValueOnce({ data: { url: "" } } as never);
+
+    const controller = new AbortController();
+    const file = new File(["hi"], "y.jpg", { type: "image/jpeg" });
+    await apiUpload("/uploads/store-photo", file, { signal: controller.signal });
+
+    expect(post.mock.calls[0][2]?.signal).toBe(controller.signal);
+  });
+
+  it("uses a custom field name when provided", async () => {
+    const post = vi
+      .spyOn(apiClient, "post")
+      .mockResolvedValueOnce({ data: { url: "" } } as never);
+
+    const file = new File(["hi"], "z.jpg", { type: "image/jpeg" });
+    await apiUpload("/uploads/store-photo", file, { fieldName: "photo" });
+
+    const body = post.mock.calls[0][1] as FormData;
+    expect(body.get("photo")).toBe(file);
+    expect(body.get("file")).toBeNull();
   });
 });
