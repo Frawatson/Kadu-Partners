@@ -17,7 +17,11 @@ import type {
   WithdrawalRecord,
 } from "@/types/wallet";
 import { mockPayoutMethods, mockTransactions, mockWallet } from "@/mocks/data";
-import { envelope, envelopeError } from "@/mocks/envelope";
+import {
+  envelope,
+  envelopeError,
+  envelopeNoContent,
+} from "@/mocks/envelope";
 
 interface WithdrawRequestBody {
   /** Amount in minor units (cents for USD/LRD). */
@@ -112,12 +116,88 @@ export const walletHandlers = [
         status: 400,
       });
     }
+    // First method on the account is implicitly default; subsequent
+    // additions inherit `isDefault` from the body (defaults to false).
+    const isFirst = mockPayoutMethods.length === 0;
+    const isDefault = isFirst || (body.isDefault ?? false);
     const created = {
       ...body,
       id: `pm-${Date.now()}`,
-      isDefault: body.isDefault ?? false,
+      isDefault,
     } as PayoutMethod;
+    if (isDefault) {
+      // Flip the previous default off so there's only ever one.
+      for (let i = 0; i < mockPayoutMethods.length; i++) {
+        const m = mockPayoutMethods[i];
+        if (m.isDefault) mockPayoutMethods[i] = { ...m, isDefault: false };
+      }
+    }
+    mockPayoutMethods.push(created);
     return envelope<PayoutMethod>(created, { status: 201 });
+  }),
+
+  // Patch — currently only `isDefault: true` is meaningful (flipping a
+  // method to default clears the flag on others). Other fields stay
+  // untouched until edit-method UX is specced (W7.3 designer question).
+  http.patch("/api/v1/wallet/payout-methods/:id", async ({ params, request }) => {
+    await delay(250);
+    const id = params.id as string;
+    const idx = mockPayoutMethods.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: `Payout method ${id} not found`,
+        status: 404,
+      });
+    }
+    const patch = (await request.json()) as Partial<PayoutMethod>;
+    if (patch.isDefault === true) {
+      // Clear default flag on every other method, then set on the target.
+      for (let i = 0; i < mockPayoutMethods.length; i++) {
+        const m = mockPayoutMethods[i];
+        if (i === idx) continue;
+        if (m.isDefault) mockPayoutMethods[i] = { ...m, isDefault: false };
+      }
+      const target = mockPayoutMethods[idx];
+      mockPayoutMethods[idx] = { ...target, isDefault: true } as PayoutMethod;
+    } else if (patch.isDefault === false) {
+      // Don't allow turning off the only default — at least one method
+      // must be the default while ≥1 methods exist. Force the partner
+      // to flip default to another method first.
+      return envelopeError({
+        code: "INVALID_DEFAULT_FLIP",
+        message: "Promote another method to default before unsetting this one",
+        status: 409,
+      });
+    }
+    return envelope<PayoutMethod>(mockPayoutMethods[idx]);
+  }),
+
+  http.delete("/api/v1/wallet/payout-methods/:id", async ({ params }) => {
+    await delay(200);
+    const id = params.id as string;
+    const idx = mockPayoutMethods.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: `Payout method ${id} not found`,
+        status: 404,
+      });
+    }
+    const target = mockPayoutMethods[idx];
+    // Prevent deleting the default while other methods exist; force the
+    // partner to flip default first so withdraw never hits a 0-default
+    // state with methods on file.
+    if (target.isDefault && mockPayoutMethods.length > 1) {
+      return envelopeError({
+        code: "DEFAULT_DELETE_BLOCKED",
+        message:
+          "Set another method as default before deleting this one",
+        status: 409,
+      });
+    }
+    mockPayoutMethods.splice(idx, 1);
+    return envelopeNoContent();
   }),
 
   http.post("/api/v1/wallet/withdrawals", async ({ request }) => {
