@@ -3,6 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { AppRoutes } from "@/routes";
 import { useAuthStore } from "@/stores/auth.store";
+import { useLocationStore } from "@/stores/location.store";
 
 export function App() {
   const isHydrating = useAuthStore((s) => s.isHydrating);
@@ -14,6 +15,9 @@ export function App() {
   useEffect(() => {
     if (hydrateOnce.current) return;
     hydrateOnce.current = true;
+    // Restore the persisted active-location id from localStorage so the
+    // topbar renders the right label before /me completes (audit H4).
+    useLocationStore.getState().hydrate();
     void hydrate();
   }, [hydrate]);
 

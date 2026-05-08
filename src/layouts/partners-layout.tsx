@@ -2,9 +2,9 @@
  * Partners Layout — sidebar + top bar + content.
  * UI matches Figma design for Kadu Partners portal (frame 1080:711 dashboard).
  *
- * Topbar contains a store-switcher (left), notification bell + avatar (right).
- * Phase 4 wires the store-switcher's actual menu; in Phase 3 it's a static
- * button showing the active location's name.
+ * Topbar contains the store-switcher dropdown (left) plus notification
+ * bell + avatar (right). The dropdown is implemented in
+ * `./store-switcher.tsx` (PR-4C / S4.7).
  */
 
 import { useState } from "react";
@@ -20,15 +20,13 @@ import {
   Star,
   User,
   MapPin,
-  Store,
-  ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
 import { cn, getInitials } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
-import { useActiveLocation } from "@/stores/location.store";
 import { PageErrorBoundary } from "@/components/page-error-boundary";
+import { StoreSwitcher } from "./store-switcher";
 
 // ─── Nav Config ──────────────────────────────────────────────────────────────
 
@@ -54,7 +52,6 @@ const navItems: NavItem[] = [
 export function PartnersLayout() {
   const partner = useAuthStore((s) => s.partner);
   const logout = useAuthStore((s) => s.logout);
-  const activeLocation = useActiveLocation();
   const navigate = useNavigate();
   const location = useLocation();
   const [hoveredPath, setHoveredPath] = useState<string | null>(null);
@@ -65,11 +62,9 @@ export function PartnersLayout() {
     navigate("/login");
   };
 
-  // Active store label — prefer the active location, fall back to the partner's
-  // business name, then a generic placeholder. Non-onboarded partners have
-  // empty string fields, which `||` falls through correctly.
-  const storeLabel =
-    activeLocation?.name || partner?.businessName || "Select a store";
+  // Fallback shown by the topbar dropdown trigger when the location
+  // store has no active store yet (pre-hydration or no stores).
+  const fallbackStoreLabel = partner?.businessName || "Select a store";
 
   const partnerInitials = getInitials(
     partner?.ownerName || partner?.businessName || "",
@@ -196,19 +191,7 @@ export function PartnersLayout() {
       <div className="flex flex-1 flex-col overflow-hidden">
         {/* Top Bar */}
         <header className="flex h-[72px] items-center justify-between bg-white p-4">
-          {/* Store switcher (Phase 4 wires the dropdown menu — the
-              `aria-haspopup` / `aria-expanded` attributes will land then). */}
-          <button
-            type="button"
-            className="flex items-center gap-1 rounded-lg border border-[#e7e7e7] px-3 py-2 transition-colors hover:bg-gray-50"
-            aria-label={`Active store: ${storeLabel}`}
-          >
-            <Store className="size-6 text-kadu-text" aria-hidden />
-            <span className="font-geist text-[12px] font-medium text-kadu-text">
-              {storeLabel}
-            </span>
-            <ChevronDown className="size-6 text-kadu-text" aria-hidden />
-          </button>
+          <StoreSwitcher fallbackLabel={fallbackStoreLabel} />
 
           {/* Notifications + avatar */}
           <div className="flex items-center">

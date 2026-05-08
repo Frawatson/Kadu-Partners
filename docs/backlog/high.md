@@ -64,11 +64,11 @@ A standalone `PageErrorBoundary` exists in `src/components/` and is never import
 
 ---
 
-## H4
+## H4 — RESOLVED (PR-4C)
 **`location.store` reads localStorage at module load**
 
 - **Area:** store
-- **Refs:** [src/stores/location.store.ts:24](../../src/stores/location.store.ts#L24)
+- **Refs:** [src/stores/location.store.ts](../../src/stores/location.store.ts)
 
 ### Problem
 `activeLocationId: localStorage.getItem(ACTIVE_LOCATION_KEY)` runs at module evaluation time. This breaks SSR, makes Vitest tests pollute each other (no `localStorage.clear()` in `setup.ts`), and re-runs unpredictably under HMR.
@@ -81,6 +81,18 @@ A standalone `PageErrorBoundary` exists in `src/components/` and is never import
 ### Acceptance
 - The store module can be re-imported in tests without seeing stale values.
 - `activeLocationId` is correctly restored after a page reload.
+
+### Resolution
+PR-4C refactored the store: initial state is `{ activeLocationId: null,
+locations: [] }`; `hydrate()` reads `kadu_partners_active_location` from
+localStorage and updates state. `App.tsx` calls
+`useLocationStore.getState().hydrate()` next to the auth-store hydrate.
+`auth.store.hydrate()` also calls `setLocations(...)` with server data once
+`/me` resolves, so the dropdown is populated after a page refresh. Storage
+read/write helpers wrap try/catch so private-mode failures degrade
+gracefully. `setLocations` now also rejects empty-string and unknown
+`activeId` values (the non-onboarded fixture passes ""), falling back to
+the persisted id or first location. 9 vitest specs cover the contract.
 
 ---
 

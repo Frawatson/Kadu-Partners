@@ -11,7 +11,7 @@
  */
 
 import { http, delay } from "msw";
-import type { ShopLocation } from "@/types/partner";
+import type { Address, ShopLocation } from "@/types/partner";
 import { mockLocations } from "@/mocks/data";
 import { envelope, envelopeError } from "@/mocks/envelope";
 
@@ -54,6 +54,42 @@ export const storesHandlers = [
       });
     }
     return envelope<ShopLocation>(store);
+  }),
+
+  // Patch — Shop Profile sections + the LIVE toggle send partial updates
+  // here. Address is replaced wholesale (callers send the full Address shape);
+  // other top-level fields are shallow-merged. We mutate the in-memory mock
+  // array so subsequent GETs reflect the change within the same session.
+  http.patch("/api/v1/stores/:id", async ({ params, request }) => {
+    await delay(250);
+    const id = params.id as string;
+    const idx = mockLocations.findIndex((s) => s.id === id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: `Store ${id} not found`,
+        status: 404,
+      });
+    }
+    let body: Partial<ShopLocation>;
+    try {
+      body = (await request.json()) as Partial<ShopLocation>;
+    } catch {
+      return envelopeError({
+        code: "INVALID_BODY",
+        message: "Request body must be valid JSON",
+        status: 400,
+      });
+    }
+    const merged: ShopLocation = {
+      ...mockLocations[idx],
+      ...body,
+      // Address is a nested object; replace wholesale rather than merge
+      // partial keys (callers always send the full address from the form).
+      address: (body.address ?? mockLocations[idx].address) as Address,
+    };
+    mockLocations[idx] = merged;
+    return envelope<ShopLocation>(merged);
   }),
 
   // Sub-resource: addresses (just the address field)

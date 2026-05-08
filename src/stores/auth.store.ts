@@ -12,6 +12,7 @@
 import { create } from "zustand";
 import type { PartnerProfile } from "@/types/partner";
 import { apiClient } from "@/lib/api-client";
+import { useLocationStore } from "@/stores/location.store";
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -105,6 +106,11 @@ export const useAuthStore = create<AuthState>((set) => ({
         refreshToken,
         partner,
       });
+      // Push fresh server-side locations into the location-store so the
+      // topbar dropdown is populated immediately after a page refresh.
+      useLocationStore
+        .getState()
+        .setLocations(partner.locations, partner.activeLocationId);
     } catch {
       // 401 paths reload via forceLogout; any other error → clear and continue
       localStorage.removeItem(TOKEN_KEY);

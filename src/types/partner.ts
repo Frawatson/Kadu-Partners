@@ -5,6 +5,8 @@
 export interface Address {
   line1: string;
   line2?: string;
+  /** Free-text directions / landmark notes ("Behind the red church"). */
+  direction?: string;
   city: string;
   county?: string;
   country: string;
@@ -30,9 +32,22 @@ export interface SetupProgress {
 export interface ShopLocation {
   id: string;
   name: string;
+  /** Business-type slug (e.g. "HARDWARE_STORE"). Optional for back-compat. */
+  category?: string;
+  description?: string;
+  /** Storefront-level contact fields (filled in via the Add Store wizard). */
+  email?: string;
+  phone?: string;
+  contactPerson?: string;
+  contactEmail?: string;
+  contactPhone?: string;
   address: Address;
   hours: DaySchedule[];
   photos: string[];
+  /** Per-store live/hidden flag — toggled from the Shop Profile page header. */
+  shopEnabled?: boolean;
+  /** Whether the storefront email has been verified (shows badge in profile). */
+  emailVerified?: boolean;
   status: "ACTIVE" | "DISABLED" | "SETUP_INCOMPLETE";
   itemCount: number;
 }
