@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { centsToInputValue, formatCents, parseToCents } from "./money";
+import {
+  centsToInputValue,
+  formatCents,
+  localeForCountry,
+  parseToCents,
+} from "./money";
 
 describe("formatCents", () => {
   it("formats zero", () => {
@@ -23,6 +28,57 @@ describe("formatCents", () => {
 
   it("formats negative amounts", () => {
     expect(formatCents(-350)).toBe("-$3.50");
+  });
+
+  it("defaults to USD when no currency is passed", () => {
+    expect(formatCents(350)).toBe("$3.50");
+    expect(formatCents(350, undefined)).toBe("$3.50");
+  });
+
+  it("formats USD explicitly", () => {
+    expect(formatCents(350, "USD")).toBe("$3.50");
+    expect(formatCents(128050, "USD", "en-US")).toBe("$1,280.50");
+  });
+
+  it("formats LRD with the en-LR locale", () => {
+    // The exact glyph LRD picks varies across ICU versions / engines
+    // (some show "LRD", others "L$" or "$"). Assert the formatter
+    // doesn't throw, divides by 100, and emits the digits + decimal.
+    const out = formatCents(123450, "LRD", "en-LR");
+    expect(out).toMatch(/1,234\.50/);
+  });
+
+  it("treats zero-decimal currencies (JPY) as whole units", () => {
+    // 1234 JPY minor-units = ¥1,234 (no decimal). The helper divides by
+    // 1 (not 100) for zero-decimal currencies.
+    const out = formatCents(1234, "JPY", "en-US");
+    expect(out).toContain("1,234");
+    expect(out).not.toContain(".00");
+  });
+
+  it("zero amount honours the currency's decimal precision", () => {
+    expect(formatCents(0, "USD")).toBe("$0.00");
+    expect(formatCents(0, "JPY", "en-US")).not.toContain(".00");
+  });
+});
+
+describe("localeForCountry", () => {
+  it("maps Liberia to en-LR", () => {
+    expect(localeForCountry("LR")).toBe("en-LR");
+    expect(localeForCountry("Liberia")).toBe("en-LR");
+    expect(localeForCountry("liberia")).toBe("en-LR");
+  });
+
+  it("maps US variants to en-US", () => {
+    expect(localeForCountry("US")).toBe("en-US");
+    expect(localeForCountry("USA")).toBe("en-US");
+    expect(localeForCountry("United States")).toBe("en-US");
+  });
+
+  it("falls back to en-US for unknown / missing input", () => {
+    expect(localeForCountry()).toBe("en-US");
+    expect(localeForCountry("")).toBe("en-US");
+    expect(localeForCountry("Atlantis")).toBe("en-US");
   });
 });
 

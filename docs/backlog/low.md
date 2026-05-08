@@ -59,11 +59,11 @@ Default to `type="button"`. Make submit explicit at the call site.
 
 ---
 
-## L4
+## L4 — RESOLVED (PR-7A)
 **Currency hardcoded to `en-US`/USD**
 
 - **Area:** i18n
-- **Refs:** [src/lib/money.ts:15-21](../../src/lib/money.ts#L15-L21)
+- **Refs:** [src/lib/money.ts](../../src/lib/money.ts)
 
 ### Problem
 `Intl.NumberFormat("en-US", { currency: "USD" })` will display USD even though the app targets Liberia (mock data uses `+231`, "Monrovia"). LRD has different conventions and the backend will likely return a currency code.
@@ -74,6 +74,17 @@ Default to `type="button"`. Make submit explicit at the call site.
 
 ### Acceptance
 - Switching mock data currency to `LRD` renders correctly.
+
+### Resolution
+PR-7A refactored `formatCents(cents, currency = "USD", locale?)` and added a
+`localeForCountry` helper that maps the active store country to an IETF tag
+(`LR` → `en-LR`, fallback `en-US`). Zero-decimal currencies (JPY, KRW, etc.)
+divide by 1 instead of 100 — handled internally. `WalletSummary`,
+`Transaction`, and `WithdrawalRecord` now carry a `currency` field;
+fixtures default to `"USD"` until the backend lands. Existing 7+ callers
+(orders / catalog / dashboard) keep rendering correctly because the
+`currency` parameter is optional. 8 new vitest cases cover USD, LRD, JPY,
+zero-amount-with-precision, and locale fallbacks.
 
 ---
 

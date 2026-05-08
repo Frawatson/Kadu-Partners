@@ -21,6 +21,8 @@ import { OrderDetailPage } from "@/features/orders/order-detail-page";
 import { OrderRemovalRequestPage } from "@/features/orders/order-removal-request-page";
 import { CatalogPage } from "@/features/catalog/catalog-page";
 import { WalletPage } from "@/features/wallet/wallet-page";
+import { PayoutMethodsPage } from "@/features/wallet/payout-methods-page";
+import { WithdrawPage } from "@/features/wallet/withdraw-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 import { ReviewsPage } from "@/features/reviews/reviews-page";
 import { ShopProfilePage } from "@/features/shop-profile/shop-profile-page";
@@ -95,6 +97,11 @@ export function AppRoutes() {
         />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/wallet" element={<WalletPage />} />
+        <Route
+          path="/wallet/payout-methods"
+          element={<PayoutMethodsPage />}
+        />
+        <Route path="/wallet/withdraw" element={<WithdrawPage />} />
         <Route path="/shop-profile" element={<ShopProfilePage />} />
         {/* /locations has no dedicated page in the design — the topbar
             dropdown is the only multi-store UI. Redirect to Shop Profile. */}

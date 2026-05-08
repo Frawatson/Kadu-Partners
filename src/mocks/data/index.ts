@@ -352,6 +352,7 @@ export const mockWallet: WalletSummary = {
   availableBalance: 128050,
   pendingBalance: 24500,
   totalEarned: 1245000,
+  currency: "USD",
 };
 
 export const mockTransactions: Transaction[] = [
@@ -361,6 +362,7 @@ export const mockTransactions: Transaction[] = [
     description: "Order MAT-2026-0040 — Pickup confirmed",
     amount: 4800,
     runningBalance: 128050,
+    currency: "USD",
     orderId: "order-003",
     createdAt: "2026-04-20T09:15:00Z",
   },
@@ -370,6 +372,7 @@ export const mockTransactions: Transaction[] = [
     description: "Withdrawal to MTN MoMo ×1234",
     amount: -50000,
     runningBalance: 123250,
+    currency: "USD",
     createdAt: "2026-04-18T14:00:00Z",
   },
   {
@@ -378,6 +381,7 @@ export const mockTransactions: Transaction[] = [
     description: "Order MAT-2026-0038 — Pickup confirmed",
     amount: 12300,
     runningBalance: 173250,
+    currency: "USD",
     orderId: "order-038",
     createdAt: "2026-04-17T10:30:00Z",
   },

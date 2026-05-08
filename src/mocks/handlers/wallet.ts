@@ -12,6 +12,7 @@ import { http, delay } from "msw";
 import type {
   PayoutMethod,
   Transaction,
+  TransactionType,
   WalletSummary,
   WithdrawalRecord,
 } from "@/types/wallet";
@@ -19,14 +20,34 @@ import { mockPayoutMethods, mockTransactions, mockWallet } from "@/mocks/data";
 import { envelope, envelopeError } from "@/mocks/envelope";
 
 interface WithdrawRequestBody {
-  /** Amount in USD cents */
+  /** Amount in minor units (cents for USD/LRD). */
   amount: number;
   payoutMethodId: string;
+}
+
+interface TransactionListResponse {
+  items: Transaction[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 function calcFee(amountCents: number): number {
   // 1% with a 50¢ minimum, rounded up to whole cents.
   return Math.max(50, Math.ceil(amountCents * 0.01));
+}
+
+const CREDIT_TYPES = new Set<TransactionType>(["EARNING"]);
+const DEBIT_TYPES = new Set<TransactionType>(["WITHDRAWAL", "REFUND_DEBIT"]);
+
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
+function clampPositiveInt(raw: string | null, fallback: number, max: number) {
+  if (raw === null || raw === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 1) return fallback;
+  return Math.min(max, Math.floor(parsed));
 }
 
 export const walletHandlers = [
@@ -35,9 +56,45 @@ export const walletHandlers = [
     return envelope<WalletSummary>(mockWallet);
   }),
 
-  http.get("/api/v1/wallet/transactions", async () => {
+  http.get("/api/v1/wallet/transactions", async ({ request }) => {
     await delay(180);
-    return envelope<Transaction[]>(mockTransactions);
+    const url = new URL(request.url);
+    const typeParam = url.searchParams.get("type")?.toLowerCase() ?? "all";
+    const q = url.searchParams.get("q")?.trim().toLowerCase() ?? "";
+    const page = clampPositiveInt(url.searchParams.get("page"), 1, 100_000);
+    const pageSize = clampPositiveInt(
+      url.searchParams.get("pageSize"),
+      DEFAULT_PAGE_SIZE,
+      MAX_PAGE_SIZE,
+    );
+
+    if (typeParam !== "all" && typeParam !== "credit" && typeParam !== "debit") {
+      return envelopeError({
+        code: "INVALID_FILTER",
+        message: `Unknown type filter: ${typeParam}`,
+        status: 400,
+      });
+    }
+
+    const filtered = mockTransactions.filter((tx) => {
+      if (typeParam === "credit" && !CREDIT_TYPES.has(tx.type)) return false;
+      if (typeParam === "debit" && !DEBIT_TYPES.has(tx.type)) return false;
+      if (q.length > 0) {
+        const haystack = `${tx.description} ${tx.orderId ?? ""}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const startIdx = (page - 1) * pageSize;
+    const paged = filtered.slice(startIdx, startIdx + pageSize);
+
+    return envelope<TransactionListResponse>({
+      items: paged,
+      total: filtered.length,
+      page,
+      pageSize,
+    });
   }),
 
   http.get("/api/v1/wallet/payout-methods", async () => {
@@ -94,6 +151,7 @@ export const walletHandlers = [
       amount: body.amount,
       fee,
       netAmount: body.amount - fee,
+      currency: mockWallet.currency,
       payoutMethod: method,
       status: "PROCESSING",
       reference: `WD-${Date.now().toString(36).toUpperCase()}`,
