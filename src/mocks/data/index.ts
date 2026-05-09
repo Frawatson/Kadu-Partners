@@ -4,6 +4,7 @@ import type { MaterialsOrder } from "@/types/order";
 import type { Review } from "@/types/review";
 import type {
   Invitation,
+  NotificationPrefs,
   SettingsGeneral,
   TeamMember,
 } from "@/types/settings";
@@ -532,3 +533,8 @@ export const mockTeam: TeamMember[] = [
  * see Risks #5 in phase-9-settings.md).
  */
 export const mockInvitations: Invitation[] = [];
+
+export const mockNotificationPrefs: NotificationPrefs = {
+  email: { orderUpdates: true, payoutAlerts: true, reviews: false },
+  sms: { pickupReminders: true, returnRequests: true },
+};

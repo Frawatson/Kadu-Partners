@@ -16,15 +16,19 @@
 import { http, delay } from "msw";
 import {
   mockInvitations,
+  mockNotificationPrefs,
   mockSettingsGeneral,
   mockTeam,
 } from "@/mocks/data";
 import { envelope, envelopeError, envelopeNoContent } from "@/mocks/envelope";
 import type {
   CurrencyCode,
+  EmailNotificationKey,
   Invitation,
   InviteResponse,
+  NotificationPrefs,
   SettingsGeneral,
+  SmsNotificationKey,
   TeamMember,
   TeamRole,
 } from "@/types/settings";
@@ -86,15 +90,53 @@ interface PatchTeamBody {
   role: TeamRole;
 }
 
-interface NotificationPrefsStub {
-  email: { orderUpdates: boolean; payoutAlerts: boolean; reviews: boolean };
-  sms: { pickupReminders: boolean; returnRequests: boolean };
+const EMAIL_NOTIFICATION_KEYS: readonly EmailNotificationKey[] = [
+  "orderUpdates",
+  "payoutAlerts",
+  "reviews",
+];
+const SMS_NOTIFICATION_KEYS: readonly SmsNotificationKey[] = [
+  "pickupReminders",
+  "returnRequests",
+];
+
+function isEmailNotificationKey(value: string): value is EmailNotificationKey {
+  return (EMAIL_NOTIFICATION_KEYS as readonly string[]).includes(value);
+}
+function isSmsNotificationKey(value: string): value is SmsNotificationKey {
+  return (SMS_NOTIFICATION_KEYS as readonly string[]).includes(value);
 }
 
-const notifications: NotificationPrefsStub = {
-  email: { orderUpdates: true, payoutAlerts: true, reviews: false },
-  sms: { pickupReminders: true, returnRequests: true },
-};
+/**
+ * Validate a per-channel partial. Returns an error `Response` to send
+ * back, or `null` when the patch is well-formed. Pulled out of the
+ * PATCH handler so each channel's loop doesn't pile cognitive
+ * complexity on the request handler itself.
+ */
+function validateChannelPatch(
+  channelName: "email" | "SMS",
+  patch: Record<string, unknown> | undefined,
+  isKey: (k: string) => boolean,
+): Response | null {
+  if (patch === undefined) return null;
+  for (const [k, v] of Object.entries(patch)) {
+    if (!isKey(k)) {
+      return envelopeError({
+        code: "INVALID_NOTIFICATION_KEY",
+        message: `Unknown ${channelName} notification key: ${k}`,
+        status: 400,
+      });
+    }
+    if (typeof v !== "boolean") {
+      return envelopeError({
+        code: "INVALID_NOTIFICATION_VALUE",
+        message: `Notification values must be boolean (got ${typeof v} for ${k})`,
+        status: 400,
+      });
+    }
+  }
+  return null;
+}
 
 export const settingsHandlers = [
   // ─── General ──────────────────────────────────────────────────────────────
@@ -277,19 +319,40 @@ export const settingsHandlers = [
   }),
 
   // ─── Notifications ───────────────────────────────────────────────────────
-  // Stubs; PR-9C replaces with mutate-in-place + per-key validation.
   http.get("/api/v1/settings/notifications", async () => {
     await delay(120);
-    return envelope<NotificationPrefsStub>(notifications);
+    return envelope<NotificationPrefs>(mockNotificationPrefs);
   }),
+  // PATCH accepts a partial { email?, sms? } where each channel is a
+  // partial key→bool map. Unknown keys reject 400 INVALID_NOTIFICATION_KEY;
+  // non-bool values reject 400 INVALID_NOTIFICATION_VALUE. Mutates
+  // mockNotificationPrefs in place.
   http.patch("/api/v1/settings/notifications", async ({ request }) => {
     await delay(250);
-    const patch = (await request.json()) as Partial<NotificationPrefsStub>;
-    return envelope<NotificationPrefsStub>({
-      ...notifications,
-      ...patch,
-      email: { ...notifications.email, ...(patch.email ?? {}) },
-      sms: { ...notifications.sms, ...(patch.sms ?? {}) },
-    });
+    const patch = (await request.json()) as Partial<{
+      email: Partial<Record<string, unknown>>;
+      sms: Partial<Record<string, unknown>>;
+    }>;
+
+    const emailErr = validateChannelPatch(
+      "email",
+      patch.email,
+      isEmailNotificationKey,
+    );
+    if (emailErr) return emailErr;
+    const smsErr = validateChannelPatch(
+      "SMS",
+      patch.sms,
+      isSmsNotificationKey,
+    );
+    if (smsErr) return smsErr;
+
+    if (patch.email !== undefined) {
+      Object.assign(mockNotificationPrefs.email, patch.email);
+    }
+    if (patch.sms !== undefined) {
+      Object.assign(mockNotificationPrefs.sms, patch.sms);
+    }
+    return envelope<NotificationPrefs>(mockNotificationPrefs);
   }),
 ];

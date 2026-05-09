@@ -316,4 +316,4 @@ PR-9A first because the shell is a prerequisite for PR-9B/9C. PR-9B + PR-9C are 
 
 - [x] PR-9A — Settings shell + General + password-change (G9.1 + G9.2)
 - [x] PR-9B — Team management (G9.3)
-- [ ] PR-9C — Notifications (G9.4)
+- [x] PR-9C — Notifications (G9.4) — **Phase 9 complete**
