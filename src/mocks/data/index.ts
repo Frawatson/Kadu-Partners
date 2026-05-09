@@ -2,7 +2,11 @@ import type { PartnerProfile, ShopLocation } from "@/types/partner";
 import type { CatalogCategory, CatalogItem } from "@/types/catalog";
 import type { MaterialsOrder } from "@/types/order";
 import type { Review } from "@/types/review";
-import type { SettingsGeneral } from "@/types/settings";
+import type {
+  Invitation,
+  SettingsGeneral,
+  TeamMember,
+} from "@/types/settings";
 import type { WalletSummary, Transaction, PayoutMethod } from "@/types/wallet";
 
 // ─── Shop Locations ──────────────────────────────────────────────────────────
@@ -501,3 +505,30 @@ export const mockSettingsGeneral: SettingsGeneral = {
   timezone: "Africa/Monrovia",
   defaultCurrency: "USD",
 };
+
+export const mockTeam: TeamMember[] = [
+  {
+    id: "tm-001",
+    name: "Emmanuel Kollie",
+    email: "info@monroviahardware.lr",
+    role: "OWNER",
+    status: "ACTIVE",
+    lastActiveAt: "2026-05-06T17:30:00Z",
+  },
+  {
+    id: "tm-002",
+    name: "Princess Hayes",
+    email: "princess@monroviahardware.lr",
+    role: "MANAGER",
+    status: "ACTIVE",
+    lastActiveAt: "2026-05-04T09:10:00Z",
+  },
+];
+
+/**
+ * Per-invitation tokens issued by `POST /api/v1/settings/team/invitations`.
+ * Persisted alongside `mockTeam` so that `/auth/partner/invite/accept`
+ * can later be wired to validate the token (out of scope for PR-9B —
+ * see Risks #5 in phase-9-settings.md).
+ */
+export const mockInvitations: Invitation[] = [];

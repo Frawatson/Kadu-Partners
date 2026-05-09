@@ -2,27 +2,39 @@
  * Settings handlers — general preferences (PR-9A), team management
  * (PR-9B), notifications (PR-9C).
  *
- * PR-9A scope: types live in `src/types/settings.ts`, mock data lives
- * in `src/mocks/data/index.ts`. Mutations update state in place so a
- * subsequent GET reflects the persisted change (matches the wallet /
- * reviews pattern).
+ * Mock data lives in `src/mocks/data/index.ts` so tests can
+ * snapshot/restore. Mutations update state in place so a subsequent
+ * GET reflects the persisted change (matches the wallet / reviews
+ * pattern).
  *
- * Team + Notifications still ship the original stub shapes inline —
- * PR-9B / PR-9C will move them out and add the missing endpoints
- * (PATCH/DELETE on team, mutate-in-place on notifications).
+ * Notifications still ship the original stub shape inline — PR-9C
+ * will move it out and harden the PATCH to mutate-in-place.
  *
  * NOTE(backend-shape): the field set is a guess. Confirm with design.
  */
 
 import { http, delay } from "msw";
-import { mockSettingsGeneral } from "@/mocks/data";
-import { envelope, envelopeError } from "@/mocks/envelope";
+import {
+  mockInvitations,
+  mockSettingsGeneral,
+  mockTeam,
+} from "@/mocks/data";
+import { envelope, envelopeError, envelopeNoContent } from "@/mocks/envelope";
 import type {
   CurrencyCode,
+  Invitation,
+  InviteResponse,
   SettingsGeneral,
+  TeamMember,
+  TeamRole,
 } from "@/types/settings";
 
 const VALID_CURRENCIES: readonly CurrencyCode[] = ["USD", "LRD"];
+const INVITABLE_ROLES: readonly TeamRole[] = ["MANAGER", "ACCOUNTANT"];
+const ALL_ROLES: readonly TeamRole[] = ["OWNER", "MANAGER", "ACCOUNTANT"];
+
+/** Invitation lifetime (7 days) — matches the doc-flagged default. */
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isCurrency(value: unknown): value is CurrencyCode {
   return (
@@ -31,18 +43,47 @@ function isCurrency(value: unknown): value is CurrencyCode {
   );
 }
 
-interface TeamMemberStub {
-  id: string;
-  name: string;
-  email: string;
-  role: "OWNER" | "MANAGER" | "ACCOUNTANT";
-  status: "ACTIVE" | "PENDING";
-  lastActiveAt?: string;
+function isInvitableRole(value: unknown): value is TeamRole {
+  return (
+    typeof value === "string" &&
+    (INVITABLE_ROLES as readonly string[]).includes(value)
+  );
+}
+
+function isTeamRole(value: unknown): value is TeamRole {
+  return (
+    typeof value === "string" &&
+    (ALL_ROLES as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Refuse changes that would leave zero ACTIVE owners. Pending owners
+ * don't count — there's no such thing in v1 (the invite dialog only
+ * offers Manager / Accountant) but the check is written defensively.
+ */
+function wouldLeaveNoOwner(
+  team: readonly TeamMember[],
+  changedId: string,
+  newRole: TeamRole | null,
+): boolean {
+  const remainingOwners = team.filter(
+    (m) =>
+      m.status === "ACTIVE" &&
+      m.role === "OWNER" &&
+      // If we're patching this row, use the new role (null = removing).
+      (m.id !== changedId || newRole === "OWNER"),
+  );
+  return remainingOwners.length === 0;
 }
 
 interface InviteBody {
   email: string;
-  role: TeamMemberStub["role"];
+  role: TeamRole;
+}
+
+interface PatchTeamBody {
+  role: TeamRole;
 }
 
 interface NotificationPrefsStub {
@@ -50,24 +91,13 @@ interface NotificationPrefsStub {
   sms: { pickupReminders: boolean; returnRequests: boolean };
 }
 
-const team: TeamMemberStub[] = [
-  {
-    id: "tm-001",
-    name: "Emmanuel Kollie",
-    email: "info@monroviahardware.lr",
-    role: "OWNER",
-    status: "ACTIVE",
-    lastActiveAt: "2026-05-06T17:30:00Z",
-  },
-];
-
 const notifications: NotificationPrefsStub = {
   email: { orderUpdates: true, payoutAlerts: true, reviews: false },
   sms: { pickupReminders: true, returnRequests: true },
 };
 
 export const settingsHandlers = [
-  // General
+  // ─── General ──────────────────────────────────────────────────────────────
   http.get("/api/v1/settings/general", async () => {
     await delay(120);
     return envelope<SettingsGeneral>(mockSettingsGeneral);
@@ -88,7 +118,6 @@ export const settingsHandlers = [
       mockSettingsGeneral.displayName = trimmed;
     }
     if (patch.language !== undefined) {
-      // v1 only supports `"en"`. Any other code is a client bug.
       if (patch.language !== "en") {
         return envelopeError({
           code: "INVALID_LANGUAGE",
@@ -123,32 +152,132 @@ export const settingsHandlers = [
     return envelope<SettingsGeneral>(mockSettingsGeneral);
   }),
 
-  // Team — stubs; PR-9B replaces with real implementations.
+  // ─── Team ─────────────────────────────────────────────────────────────────
   http.get("/api/v1/settings/team", async () => {
     await delay(140);
-    return envelope<TeamMemberStub[]>(team);
+    return envelope<TeamMember[]>(mockTeam);
   }),
+
+  // Invite a team member. Appends a PENDING row + persists an
+  // Invitation with a token + URL. Returns both so the dialog can
+  // surface the URL for the partner to share manually.
   http.post("/api/v1/settings/team/invitations", async ({ request }) => {
     await delay(400);
     const body = (await request.json()) as InviteBody;
-    if (typeof body.email !== "string" || !body.email.includes("@")) {
+
+    const email = typeof body.email === "string" ? body.email.trim() : "";
+    if (email.length === 0 || !email.includes("@")) {
       return envelopeError({
         code: "INVALID_EMAIL",
         message: "A valid email address is required",
         status: 400,
       });
     }
-    const invited: TeamMemberStub = {
-      id: `tm-${Date.now()}`,
+    if (!isInvitableRole(body.role)) {
+      return envelopeError({
+        code: "INVALID_ROLE",
+        message: "Role must be MANAGER or ACCOUNTANT",
+        status: 400,
+      });
+    }
+    const lowercased = email.toLowerCase();
+    if (
+      mockTeam.some((m) => m.email.trim().toLowerCase() === lowercased)
+    ) {
+      return envelopeError({
+        code: "EMAIL_TAKEN",
+        message: "Someone with that email is already on your team",
+        status: 409,
+      });
+    }
+
+    const id = `tm-${Date.now()}`;
+    // crypto.randomUUID is sufficient for a mock token — sonarjs flags
+    // Math.random for security-sensitive use; UUIDv4 satisfies both
+    // uniqueness + the linter without pulling in any deps.
+    const token = `inv-${crypto.randomUUID()}`;
+    const now = new Date();
+    const member: TeamMember = {
+      id,
       name: "",
-      email: body.email,
+      email,
       role: body.role,
       status: "PENDING",
     };
-    return envelope<TeamMemberStub>(invited, { status: 201 });
+    const invitation: Invitation = {
+      token,
+      memberId: id,
+      url: `/invite/${token}`,
+      expiresAt: new Date(now.getTime() + INVITE_TTL_MS).toISOString(),
+      createdAt: now.toISOString(),
+    };
+
+    mockTeam.push(member);
+    mockInvitations.push(invitation);
+
+    return envelope<InviteResponse>({ member, invitation }, { status: 201 });
   }),
 
-  // Notifications — stubs; PR-9C replaces with real implementations.
+  // Change a team member's role.
+  http.patch("/api/v1/settings/team/:id", async ({ params, request }) => {
+    await delay(300);
+    const id = params.id as string;
+    const idx = mockTeam.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Team member not found",
+        status: 404,
+      });
+    }
+    const body = (await request.json()) as PatchTeamBody;
+    if (!isTeamRole(body.role)) {
+      return envelopeError({
+        code: "INVALID_ROLE",
+        message: `Unsupported role: ${String(body.role)}`,
+        status: 400,
+      });
+    }
+    if (wouldLeaveNoOwner(mockTeam, id, body.role)) {
+      return envelopeError({
+        code: "LAST_OWNER",
+        message: "At least one owner must remain on the team",
+        status: 400,
+      });
+    }
+    const updated: TeamMember = { ...mockTeam[idx], role: body.role };
+    mockTeam[idx] = updated;
+    return envelope<TeamMember>(updated);
+  }),
+
+  // Remove a team member or revoke a pending invitation.
+  http.delete("/api/v1/settings/team/:id", async ({ params }) => {
+    await delay(300);
+    const id = params.id as string;
+    const idx = mockTeam.findIndex((m) => m.id === id);
+    if (idx < 0) {
+      return envelopeError({
+        code: "NOT_FOUND",
+        message: "Team member not found",
+        status: 404,
+      });
+    }
+    if (wouldLeaveNoOwner(mockTeam, id, null)) {
+      return envelopeError({
+        code: "LAST_OWNER",
+        message: "At least one owner must remain on the team",
+        status: 400,
+      });
+    }
+    mockTeam.splice(idx, 1);
+    // Best-effort cleanup of any associated invitation token.
+    const inviteIdx = mockInvitations.findIndex((i) => i.memberId === id);
+    if (inviteIdx >= 0) mockInvitations.splice(inviteIdx, 1);
+    return envelopeNoContent();
+  }),
+
+  // ─── Notifications ───────────────────────────────────────────────────────
+  // Stubs; PR-9C replaces with mutate-in-place + per-key validation.
   http.get("/api/v1/settings/notifications", async () => {
     await delay(120);
     return envelope<NotificationPrefsStub>(notifications);
