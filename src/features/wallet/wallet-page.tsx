@@ -56,16 +56,22 @@ interface ListArgs {
   q: string;
   type: TxFilter;
   page: number;
+  from: string;
+  to: string;
 }
 
 async function fetchTransactions({
   q,
   type,
   page,
+  from,
+  to,
 }: ListArgs): Promise<TransactionListResponse> {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   if (type !== "all") params.set("type", type);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
   params.set("page", String(page));
   params.set("pageSize", String(PAGE_SIZE));
   const res = await apiClient.get<TransactionListResponse>(
@@ -80,6 +86,8 @@ export function WalletPage() {
   const filterParam = searchParams.get("type") ?? "all";
   const filter: TxFilter = isFilter(filterParam) ? filterParam : "all";
   const page = parsePage(searchParams.get("page"));
+  const from = searchParams.get("from") ?? "";
+  const to = searchParams.get("to") ?? "";
   const activeLocation = useActiveLocation();
   const country = activeLocation?.address.country;
 
@@ -88,8 +96,9 @@ export function WalletPage() {
     queryFn: fetchSummary,
   });
   const txQuery = useQuery({
-    queryKey: ["wallet-transactions", search, filter, page],
-    queryFn: () => fetchTransactions({ q: search, type: filter, page }),
+    queryKey: ["wallet-transactions", search, filter, page, from, to],
+    queryFn: () =>
+      fetchTransactions({ q: search, type: filter, page, from, to }),
   });
 
   const updateParams = (patch: Record<string, string | null>) => {
@@ -117,6 +126,13 @@ export function WalletPage() {
   };
   const handlePageChange = (next: number) => {
     updateParams({ page: next === 1 ? null : String(next) });
+  };
+  const handleDateRangeChange = (next: { from: string; to: string }) => {
+    updateParams({
+      from: next.from || null,
+      to: next.to || null,
+      page: null,
+    });
   };
 
   return (
@@ -155,6 +171,9 @@ export function WalletPage() {
         onSearchChange={handleSearchChange}
         filter={filter}
         onFilterChange={handleFilterChange}
+        from={from}
+        to={to}
+        onDateRangeChange={handleDateRangeChange}
       />
 
       <TxBody
@@ -163,7 +182,9 @@ export function WalletPage() {
         error={txQuery.error}
         data={txQuery.data}
         country={country}
-        hasActiveFilter={search.trim().length > 0 || filter !== "all"}
+        hasActiveFilter={
+          search.trim().length > 0 || filter !== "all" || !!from || !!to
+        }
       />
 
       {txQuery.data && txQuery.data.total > 0 && (

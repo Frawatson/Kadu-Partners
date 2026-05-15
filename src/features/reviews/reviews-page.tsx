@@ -1,14 +1,14 @@
 /**
  * Reviews — Figma 1258:20332.
  *
- * Header → aggregate summary card → toolbar (rating filter) →
- * paginated list of review rows → empty / loading / error states.
+ * Header → 4 KPI cards → Rating Distribution card → sentiment tabs +
+ * sort dropdown → paginated list of review rows → empty / loading /
+ * error states.
  *
- * URL state: `?rating=&page=` so deep-links + browser back/forward jump
- * back to the right view (matches Wallet, Orders, Catalog).
+ * URL state: `?filter=&sort=&page=` so deep-links + browser back/
+ * forward jump back to the right view (matches Wallet/Catalog/Orders).
  *
- * The reply create/edit/delete UI (PR-8B) replaces the current
- * read-only reply rendering inside `ReviewRow`.
+ * The reply create/edit/delete UI is owned by `<ReviewRow>`.
  */
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -16,17 +16,29 @@ import { useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { apiClient } from "@/lib/api-client";
 import type { AppError } from "@/types/api";
-import type { ReviewListResponse, ReviewRating } from "@/types/review";
+import type {
+  ReviewFilter,
+  ReviewListResponse,
+  ReviewSort,
+} from "@/types/review";
 import { Pagination } from "@/features/catalog/components/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ReviewSummaryCard } from "./components/review-summary-card";
+import { RatingDistributionCard } from "./components/rating-distribution-card";
+import { ReviewKpiCards } from "./components/review-kpi-cards";
 import { ReviewRow } from "./components/review-row";
-import {
-  RatingFilter,
-  type RatingFilterValue,
-} from "./components/rating-filter";
+import { ReviewTabs } from "./components/review-tabs";
+import { SortDropdown } from "./components/sort-dropdown";
 
 const PAGE_SIZE = 10;
+
+const VALID_FILTERS: readonly ReviewFilter[] = [
+  "all",
+  "positive",
+  "neutral",
+  "negative",
+  "not-replied",
+];
+const VALID_SORTS: readonly ReviewSort[] = ["recent", "highest", "lowest"];
 
 function parsePage(raw: string | null): number {
   if (!raw) return 1;
@@ -35,24 +47,34 @@ function parsePage(raw: string | null): number {
   return Math.floor(n);
 }
 
-function parseRating(raw: string | null): RatingFilterValue {
+function parseFilter(raw: string | null): ReviewFilter {
   if (!raw) return "all";
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1 || n > 5) return "all";
-  return n as ReviewRating;
+  return (VALID_FILTERS as readonly string[]).includes(raw)
+    ? (raw as ReviewFilter)
+    : "all";
+}
+
+function parseSort(raw: string | null): ReviewSort {
+  if (!raw) return "recent";
+  return (VALID_SORTS as readonly string[]).includes(raw)
+    ? (raw as ReviewSort)
+    : "recent";
 }
 
 interface FetchArgs {
-  rating: RatingFilterValue;
+  filter: ReviewFilter;
+  sort: ReviewSort;
   page: number;
 }
 
 async function fetchReviews({
-  rating,
+  filter,
+  sort,
   page,
 }: FetchArgs): Promise<ReviewListResponse> {
   const params = new URLSearchParams();
-  if (rating !== "all") params.set("rating", String(rating));
+  if (filter !== "all") params.set("filter", filter);
+  if (sort !== "recent") params.set("sort", sort);
   params.set("page", String(page));
   params.set("pageSize", String(PAGE_SIZE));
   const res = await apiClient.get<ReviewListResponse>(
@@ -63,12 +85,13 @@ async function fetchReviews({
 
 export function ReviewsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const rating = parseRating(searchParams.get("rating"));
+  const filter = parseFilter(searchParams.get("filter"));
+  const sort = parseSort(searchParams.get("sort"));
   const page = parsePage(searchParams.get("page"));
 
   const query = useQuery({
-    queryKey: ["reviews", { rating, page }],
-    queryFn: () => fetchReviews({ rating, page }),
+    queryKey: ["reviews", { filter, sort, page }],
+    queryFn: () => fetchReviews({ filter, sort, page }),
   });
 
   const updateParams = (patch: Record<string, string | null>) => {
@@ -88,34 +111,57 @@ export function ReviewsPage() {
     );
   };
 
-  const handleRatingChange = (next: RatingFilterValue) => {
+  const handleFilterChange = (next: ReviewFilter) => {
     updateParams({
-      rating: next === "all" ? null : String(next),
+      filter: next === "all" ? null : next,
       page: null,
     });
+  };
+  const handleSortChange = (next: ReviewSort) => {
+    updateParams({ sort: next === "recent" ? null : next });
   };
   const handlePageChange = (next: number) => {
     updateParams({ page: next === 1 ? null : String(next) });
   };
 
+  const summary = query.data?.summary;
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="font-geist text-[24px] font-semibold text-kadu-text">
           Reviews
         </h1>
         <p className="font-geist text-[14px] text-kadu-description">
-          See what customers say about your shop and reply where it matters.
+          Monitor and respond to customer feedback.
         </p>
       </header>
 
-      <SummarySection query={query} />
+      {summary ? (
+        <ReviewKpiCards summary={summary} />
+      ) : (
+        <KpiSkeletons />
+      )}
+
+      {summary ? (
+        <RatingDistributionCard summary={summary} />
+      ) : (
+        <div
+          aria-hidden
+          className="h-[180px] animate-pulse rounded-[12px] bg-white"
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <RatingFilter value={rating} onChange={handleRatingChange} />
+        <ReviewTabs
+          value={filter}
+          onChange={handleFilterChange}
+          unrepliedCount={summary?.unrepliedCount ?? 0}
+        />
+        <SortDropdown value={sort} onChange={handleSortChange} />
       </div>
 
-      <ListBody query={query} hasFilter={rating !== "all"} />
+      <ListBody query={query} hasFilter={filter !== "all"} />
 
       {query.data && query.data.total > 0 && (
         <Pagination
@@ -129,32 +175,32 @@ export function ReviewsPage() {
   );
 }
 
-interface SectionProps {
+function KpiSkeletons() {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          key={i}
+          aria-hidden
+          className="h-[110px] animate-pulse rounded-[12px] bg-white"
+        />
+      ))}
+    </div>
+  );
+}
+
+interface ListBodyProps {
   query: UseQueryResult<ReviewListResponse>;
+  hasFilter: boolean;
 }
 
-function SummarySection({ query }: SectionProps) {
-  if (!query.data) {
-    return (
-      <div
-        aria-hidden
-        className="h-[180px] animate-pulse rounded-[8px] bg-white"
-      />
-    );
-  }
-  return <ReviewSummaryCard summary={query.data.summary} />;
-}
-
-function ListBody({
-  query,
-  hasFilter,
-}: SectionProps & { hasFilter: boolean }) {
+function ListBody({ query, hasFilter }: ListBodyProps) {
   if (query.isLoading) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="flex min-h-[240px] items-center justify-center rounded-[8px] bg-white text-kadu-description"
+        className="flex min-h-[240px] items-center justify-center rounded-[12px] bg-white text-kadu-description"
       >
         <Loader2 aria-hidden className="size-6 animate-spin" />
         <span className="ml-2 font-geist text-[14px]">Loading reviews…</span>
@@ -164,7 +210,7 @@ function ListBody({
   if (query.isError) {
     const err = query.error as unknown as AppError | undefined;
     return (
-      <div className="rounded-[8px] border border-[#fde3e3] bg-[#fff5f5] p-4 font-geist text-[14px] text-[#a31818]">
+      <div className="rounded-[12px] border border-[#fde3e3] bg-[#fff5f5] p-4 font-geist text-[14px] text-[#a31818]">
         {err?.message ??
           "We couldn't load your reviews. Please try again in a moment."}
       </div>
@@ -177,10 +223,10 @@ function ListBody({
         title={hasFilter ? "No reviews match this filter" : "No reviews yet"}
         description={
           hasFilter
-            ? "Try a different rating, or clear the filter to see all reviews."
+            ? "Try a different filter, or clear it to see all reviews."
             : "Once customers leave reviews, you'll see them here."
         }
-        className="min-h-[240px] rounded-[8px] bg-white p-8"
+        className="min-h-[240px] rounded-[12px] bg-white p-8"
       />
     );
   }

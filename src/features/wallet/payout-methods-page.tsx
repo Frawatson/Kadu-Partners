@@ -26,7 +26,7 @@ import type { AppError } from "@/types/api";
 import type { PayoutMethod } from "@/types/wallet";
 import {
   AddPayoutMethodDialog,
-  type CreateMobileMoneyPayload,
+  type CreatePayoutMethodPayload,
 } from "./components/add-payout-method-dialog";
 import { PayoutMethodCard } from "./components/payout-method-card";
 
@@ -56,7 +56,7 @@ export function PayoutMethodsPage() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (payload: CreateMobileMoneyPayload) => {
+    mutationFn: async (payload: CreatePayoutMethodPayload) => {
       const res = await apiClient.post<PayoutMethod>(
         "/wallet/payout-methods",
         payload,

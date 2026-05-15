@@ -8,8 +8,11 @@ import "@fontsource-variable/inter/index.css";
 import "./index.css";
 
 async function bootstrap() {
-  // Start MSW in development only
-  if (import.meta.env.DEV) {
+  // Start MSW in development unless explicitly disabled via
+  // `VITE_USE_MSW=false` (e.g. when pointing at a real local backend
+  // through `VITE_API_BASE_URL`).
+  const mswEnabled = import.meta.env.VITE_USE_MSW !== "false";
+  if (import.meta.env.DEV && mswEnabled) {
     const { worker } = await import("./mocks/browser");
     await worker.start({
       onUnhandledRequest: "bypass",

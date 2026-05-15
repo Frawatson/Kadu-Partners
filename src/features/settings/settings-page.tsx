@@ -1,9 +1,9 @@
 /**
- * Settings shell — header + left sub-nav + outlet.
+ * Settings shell — header + horizontal tabs + outlet.
  *
  * `/settings` redirects to `/settings/general` (configured in routes).
- * The shell stays mounted across tab swaps so the rail doesn't flicker
- * between General / Team / Notifications.
+ * The shell stays mounted across tab swaps so the tab strip doesn't
+ * flicker between General / Team / Notifications.
  */
 
 import { Outlet } from "react-router-dom";
@@ -21,12 +21,9 @@ export function SettingsPage() {
         </p>
       </header>
 
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        <SettingsNav />
-        <div className="min-w-0 flex-1">
-          <Outlet />
-        </div>
-      </div>
+      <SettingsNav />
+
+      <Outlet />
     </div>
   );
 }

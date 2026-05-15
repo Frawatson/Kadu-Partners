@@ -8,6 +8,8 @@ import { ResetPasswordPage } from "@/features/auth/reset-password-page";
 import { InviteLandingPage } from "@/features/auth/invite-landing-page";
 import { CreateAccountPage } from "@/features/auth/create-account-page";
 import { OnboardingProfilePage } from "@/features/auth/onboarding-profile-page";
+import { OnboardingBusinessPage } from "@/features/auth/onboarding-business-page";
+import { OnboardingReadyPage } from "@/features/auth/onboarding-ready-page";
 import { WizardLayout } from "@/features/stores/wizard/wizard-layout";
 import { Step1DetailsPage } from "@/features/stores/wizard/step-1-details";
 import { Step2ContactPage } from "@/features/stores/wizard/step-2-contact";
@@ -56,6 +58,14 @@ export function AppRoutes() {
         <Route
           path="/onboarding/profile"
           element={<OnboardingProfilePage />}
+        />
+        <Route
+          path="/onboarding/business"
+          element={<OnboardingBusinessPage />}
+        />
+        <Route
+          path="/onboarding/ready"
+          element={<OnboardingReadyPage />}
         />
         <Route
           path="/stores/new/success"

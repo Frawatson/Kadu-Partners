@@ -16,7 +16,7 @@ Partners use **email/phone + password** (not OTP). This enables shared tablet us
 1. Start the partners app: `cd kadu-partners && npm run dev`
 2. Open `http://localhost:3002`
 3. Select the **Phone** tab, choose the Liberia (+231) flag
-4. Enter the number (digits only, e.g. `5550005555`)
+4. Enter the number (digits only, e.g. `555000555`)
 5. Enter any password of 8+ characters (e.g. `TestPass123`)
 
 **Note:** Partner auth is currently mocked in the frontend. The backend authentication endpoints are not yet implemented — see `BACKEND_SPEC.md` for the roadmap.

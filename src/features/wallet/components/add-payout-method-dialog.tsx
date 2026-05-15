@@ -2,11 +2,13 @@
  * Add Payout Method dialog — Figma 1394:11538 (chooser) + 1394:11957
  * (Mobile Money form).
  *
- * Two-step modal:
- *   step 1 — Method-type chooser. "Mobile Money" tile is active;
- *            "Bank Transfer (coming soon)" is a disabled placeholder.
+ * Three-step modal:
+ *   step 1 — Method-type chooser. "Mobile Money" + "Bank Transfer"
+ *            tiles, both active.
  *   step 2 — Mobile Money form: provider · phone (locked +231 prefix)
  *            · account-holder name · "Set as default" checkbox.
+ *   step 3 — Bank Transfer form: bank name · account number ·
+ *            account-holder name · "Set as default" checkbox.
  *
  * The dialog owns local form state. It calls `onSubmit` with the
  * shape the parent posts to /wallet/payout-methods.
@@ -31,6 +33,16 @@ const MOBILE_MONEY_PROVIDERS: readonly string[] = [
   "Lonestar Cell MTN",
 ];
 
+/** Hardcoded for v1 — designer-question flagged in phase-7-wallet.md. */
+const LIBERIAN_BANKS: readonly string[] = [
+  "Ecobank Liberia",
+  "International Bank Liberia",
+  "United Bank for Africa (Liberia)",
+  "Liberia Bank for Development & Investment (LBDI)",
+  "Guaranty Trust Bank (Liberia)",
+  "First International Bank",
+];
+
 const PHONE_PREFIX = "+231";
 
 export interface CreateMobileMoneyPayload {
@@ -43,6 +55,20 @@ export interface CreateMobileMoneyPayload {
   isDefault: boolean;
 }
 
+export interface CreateBankTransferPayload {
+  type: "BANK_TRANSFER";
+  /** Auto-derived from bank + last 4 digits of the account number. */
+  label: string;
+  bankName: string;
+  accountNumber: string;
+  accountHolderName: string;
+  isDefault: boolean;
+}
+
+export type CreatePayoutMethodPayload =
+  | CreateMobileMoneyPayload
+  | CreateBankTransferPayload;
+
 interface AddPayoutMethodDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -51,10 +77,10 @@ interface AddPayoutMethodDialogProps {
   hasExistingMethods: boolean;
   isPending: boolean;
   errorMessage?: string;
-  onSubmit: (payload: CreateMobileMoneyPayload) => void;
+  onSubmit: (payload: CreatePayoutMethodPayload) => void;
 }
 
-type Step = "choose" | "mobile-money";
+type Step = "choose" | "mobile-money" | "bank-transfer";
 
 export function AddPayoutMethodDialog({
   open,
@@ -87,7 +113,7 @@ interface BodyProps {
   isPending: boolean;
   errorMessage?: string;
   onCancel: () => void;
-  onSubmit: (payload: CreateMobileMoneyPayload) => void;
+  onSubmit: (payload: CreatePayoutMethodPayload) => void;
 }
 
 function Body({
@@ -98,22 +124,117 @@ function Body({
   onSubmit,
 }: BodyProps) {
   const [step, setStep] = useState<Step>("choose");
-  const [provider, setProvider] = useState<string>("");
-  const [phone, setPhone] = useState<string>("");
-  const [holder, setHolder] = useState<string>("");
-  // First method on file is implicitly the default; in that case the
-  // checkbox starts checked + is locked.
-  const [makeDefault, setMakeDefault] = useState<boolean>(!hasExistingMethods);
 
   if (step === "choose") {
     return (
       <ChooseStep
         onPickMobileMoney={() => setStep("mobile-money")}
+        onPickBankTransfer={() => setStep("bank-transfer")}
         onCancel={onCancel}
         isPending={isPending}
       />
     );
   }
+  if (step === "mobile-money") {
+    return (
+      <MobileMoneyStep
+        hasExistingMethods={hasExistingMethods}
+        isPending={isPending}
+        errorMessage={errorMessage}
+        onBack={() => setStep("choose")}
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+      />
+    );
+  }
+  return (
+    <BankTransferStep
+      hasExistingMethods={hasExistingMethods}
+      isPending={isPending}
+      errorMessage={errorMessage}
+      onBack={() => setStep("choose")}
+      onCancel={onCancel}
+      onSubmit={onSubmit}
+    />
+  );
+}
+
+// ─── Chooser ─────────────────────────────────────────────────────────────────
+
+interface ChooseStepProps {
+  onPickMobileMoney: () => void;
+  onPickBankTransfer: () => void;
+  onCancel: () => void;
+  isPending: boolean;
+}
+
+function ChooseStep({
+  onPickMobileMoney,
+  onPickBankTransfer,
+  onCancel,
+  isPending,
+}: ChooseStepProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <KaduDialogHeader>
+        <KaduDialogTitle>Add Payout Method</KaduDialogTitle>
+        <KaduDialogDescription>
+          Choose how you want to receive withdrawals.
+        </KaduDialogDescription>
+      </KaduDialogHeader>
+
+      <div className="grid grid-cols-1 gap-3">
+        <ChoiceTile
+          icon={<Smartphone aria-hidden className="size-5 text-kadu-text" />}
+          title="Mobile Money"
+          subtitle="MTN Liberia · Orange · Lonestar Cell"
+          onClick={onPickMobileMoney}
+        />
+        <ChoiceTile
+          icon={<Building2 aria-hidden className="size-5 text-kadu-text" />}
+          title="Bank Transfer"
+          subtitle="Ecobank · LBDI · UBA · GT Bank · First International"
+          onClick={onPickBankTransfer}
+        />
+      </div>
+
+      <KaduDialogFooter>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={isPending}
+          className="rounded-full border border-[#eeeff2] bg-white px-5 py-2 font-geist text-[14px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Cancel
+        </button>
+      </KaduDialogFooter>
+    </div>
+  );
+}
+
+// ─── Mobile Money form ───────────────────────────────────────────────────────
+
+interface MoMoStepProps {
+  hasExistingMethods: boolean;
+  isPending: boolean;
+  errorMessage?: string;
+  onBack: () => void;
+  onCancel: () => void;
+  onSubmit: (payload: CreatePayoutMethodPayload) => void;
+}
+
+function MobileMoneyStep({
+  hasExistingMethods,
+  isPending,
+  errorMessage,
+  onBack,
+  onCancel,
+  onSubmit,
+}: MoMoStepProps) {
+  const [provider, setProvider] = useState<string>("");
+  const [phone, setPhone] = useState<string>("");
+  const [holder, setHolder] = useState<string>("");
+  const [makeDefault, setMakeDefault] = useState<boolean>(!hasExistingMethods);
 
   const phoneDigits = phone.replace(/\D/g, "");
   const isPhoneValid = phoneDigits.length === 9;
@@ -139,23 +260,12 @@ function Body({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <KaduDialogHeader>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setStep("choose")}
-            disabled={isPending}
-            aria-label="Back to method type"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-kadu-description transition-colors hover:bg-[#f6f7f9] hover:text-kadu-text disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <ArrowLeft aria-hidden className="size-4" />
-          </button>
-          <KaduDialogTitle>Mobile Money</KaduDialogTitle>
-        </div>
-        <KaduDialogDescription>
-          Add the Mobile Money account where your withdrawals will land.
-        </KaduDialogDescription>
-      </KaduDialogHeader>
+      <StepHeader
+        title="Mobile Money"
+        description="Add the Mobile Money account where your withdrawals will land."
+        onBack={onBack}
+        backDisabled={isPending}
+      />
 
       <Field id="momo-provider" label="Provider">
         <select
@@ -214,20 +324,11 @@ function Body({
         />
       </Field>
 
-      <label className="flex items-center gap-2 font-geist text-[13px] text-kadu-text">
-        <input
-          type="checkbox"
-          checked={makeDefault}
-          disabled={!hasExistingMethods}
-          onChange={(e) => setMakeDefault(e.target.checked)}
-          className="size-4"
-        />
-        <span>
-          {hasExistingMethods
-            ? "Make this my default payout method"
-            : "First method — set as default automatically"}
-        </span>
-      </label>
+      <DefaultCheckbox
+        checked={makeDefault}
+        onChange={setMakeDefault}
+        hasExistingMethods={hasExistingMethods}
+      />
 
       {errorMessage && (
         <p role="alert" className="font-geist text-[13px] text-kadu-danger">
@@ -235,76 +336,144 @@ function Body({
         </p>
       )}
 
-      <KaduDialogFooter>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isPending}
-          className="rounded-full border border-[#eeeff2] bg-white px-5 py-2 font-geist text-[14px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-kadu-navy px-5 py-2 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {isPending && <Loader2 aria-hidden className="size-4 animate-spin" />}
-          {isPending ? "Saving…" : "Save"}
-        </button>
-      </KaduDialogFooter>
+      <FormFooter
+        onCancel={onCancel}
+        canSubmit={canSubmit}
+        isPending={isPending}
+      />
     </form>
   );
 }
 
-interface ChooseStepProps {
-  onPickMobileMoney: () => void;
-  onCancel: () => void;
+// ─── Bank Transfer form ──────────────────────────────────────────────────────
+
+interface BankStepProps {
+  hasExistingMethods: boolean;
   isPending: boolean;
+  errorMessage?: string;
+  onBack: () => void;
+  onCancel: () => void;
+  onSubmit: (payload: CreatePayoutMethodPayload) => void;
 }
 
-function ChooseStep({
-  onPickMobileMoney,
-  onCancel,
+function BankTransferStep({
+  hasExistingMethods,
   isPending,
-}: ChooseStepProps) {
+  errorMessage,
+  onBack,
+  onCancel,
+  onSubmit,
+}: BankStepProps) {
+  const [bankName, setBankName] = useState<string>("");
+  const [accountNumber, setAccountNumber] = useState<string>("");
+  const [holder, setHolder] = useState<string>("");
+  const [makeDefault, setMakeDefault] = useState<boolean>(!hasExistingMethods);
+
+  const accountDigits = accountNumber.replace(/\D/g, "");
+  // Liberian bank account numbers vary by bank — accept 8–14 digits to
+  // cover the common range without locking out edge cases.
+  const isAccountValid =
+    accountDigits.length >= 8 && accountDigits.length <= 14;
+  const canSubmit =
+    bankName.length > 0 &&
+    isAccountValid &&
+    holder.trim().length > 0 &&
+    !isPending;
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    const last4 = accountDigits.slice(-4);
+    onSubmit({
+      type: "BANK_TRANSFER",
+      label: `${bankName} ····${last4}`,
+      bankName,
+      accountNumber: accountDigits,
+      accountHolderName: holder.trim(),
+      isDefault: makeDefault,
+    });
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <KaduDialogHeader>
-        <KaduDialogTitle>Add Payout Method</KaduDialogTitle>
-        <KaduDialogDescription>
-          Choose how you want to receive withdrawals.
-        </KaduDialogDescription>
-      </KaduDialogHeader>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <StepHeader
+        title="Bank Transfer"
+        description="Add the bank account where your withdrawals will land."
+        onBack={onBack}
+        backDisabled={isPending}
+      />
 
-      <div className="grid grid-cols-1 gap-3">
-        <ChoiceTile
-          icon={<Smartphone aria-hidden className="size-5 text-kadu-text" />}
-          title="Mobile Money"
-          subtitle="MTN Liberia · Orange · Lonestar Cell"
-          onClick={onPickMobileMoney}
-        />
-        <ChoiceTile
-          icon={<Building2 aria-hidden className="size-5 text-kadu-text" />}
-          title="Bank Transfer"
-          subtitle="Coming soon"
-          disabled
-        />
-      </div>
-
-      <KaduDialogFooter>
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={isPending}
-          className="rounded-full border border-[#eeeff2] bg-white px-5 py-2 font-geist text-[14px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
+      <Field id="bank-name" label="Bank">
+        <select
+          id="bank-name"
+          required
+          value={bankName}
+          onChange={(e) => setBankName(e.target.value)}
+          className={cn(textInputClass, "appearance-none pr-10")}
         >
-          Cancel
-        </button>
-      </KaduDialogFooter>
-    </div>
+          <option value="" disabled hidden>
+            Select a bank
+          </option>
+          {LIBERIAN_BANKS.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field id="bank-account" label="Account number">
+        <input
+          id="bank-account"
+          type="text"
+          required
+          inputMode="numeric"
+          placeholder="0123456789"
+          value={accountNumber}
+          onChange={(e) => setAccountNumber(e.target.value)}
+          className={textInputClass}
+        />
+        {accountNumber.length > 0 && !isAccountValid && (
+          <p role="alert" className="font-geist text-[12px] text-kadu-danger">
+            Enter an 8–14 digit account number.
+          </p>
+        )}
+      </Field>
+
+      <Field id="bank-holder" label="Account holder name">
+        <input
+          id="bank-holder"
+          type="text"
+          required
+          value={holder}
+          onChange={(e) => setHolder(e.target.value)}
+          placeholder="Sarah Johnson"
+          className={textInputClass}
+        />
+      </Field>
+
+      <DefaultCheckbox
+        checked={makeDefault}
+        onChange={setMakeDefault}
+        hasExistingMethods={hasExistingMethods}
+      />
+
+      {errorMessage && (
+        <p role="alert" className="font-geist text-[13px] text-kadu-danger">
+          {errorMessage}
+        </p>
+      )}
+
+      <FormFooter
+        onCancel={onCancel}
+        canSubmit={canSubmit}
+        isPending={isPending}
+      />
+    </form>
   );
 }
+
+// ─── Shared sub-components ───────────────────────────────────────────────────
 
 interface ChoiceTileProps {
   icon: React.ReactNode;
@@ -340,6 +509,91 @@ function ChoiceTile({ icon, title, subtitle, onClick, disabled }: ChoiceTileProp
         </span>
       </div>
     </button>
+  );
+}
+
+interface StepHeaderProps {
+  title: string;
+  description: string;
+  onBack: () => void;
+  backDisabled: boolean;
+}
+
+function StepHeader({ title, description, onBack, backDisabled }: StepHeaderProps) {
+  return (
+    <KaduDialogHeader>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={backDisabled}
+          aria-label="Back to method type"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-kadu-description transition-colors hover:bg-[#f6f7f9] hover:text-kadu-text disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+        </button>
+        <KaduDialogTitle>{title}</KaduDialogTitle>
+      </div>
+      <KaduDialogDescription>{description}</KaduDialogDescription>
+    </KaduDialogHeader>
+  );
+}
+
+interface DefaultCheckboxProps {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  hasExistingMethods: boolean;
+}
+
+function DefaultCheckbox({
+  checked,
+  onChange,
+  hasExistingMethods,
+}: DefaultCheckboxProps) {
+  return (
+    <label className="flex items-center gap-2 font-geist text-[13px] text-kadu-text">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={!hasExistingMethods}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4"
+      />
+      <span>
+        {hasExistingMethods
+          ? "Make this my default payout method"
+          : "First method — set as default automatically"}
+      </span>
+    </label>
+  );
+}
+
+interface FormFooterProps {
+  onCancel: () => void;
+  canSubmit: boolean;
+  isPending: boolean;
+}
+
+function FormFooter({ onCancel, canSubmit, isPending }: FormFooterProps) {
+  return (
+    <KaduDialogFooter>
+      <button
+        type="button"
+        onClick={onCancel}
+        disabled={isPending}
+        className="rounded-full border border-[#eeeff2] bg-white px-5 py-2 font-geist text-[14px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        Cancel
+      </button>
+      <button
+        type="submit"
+        disabled={!canSubmit}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-kadu-navy px-5 py-2 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isPending && <Loader2 aria-hidden className="size-4 animate-spin" />}
+        {isPending ? "Saving…" : "Save"}
+      </button>
+    </KaduDialogFooter>
   );
 }
 

@@ -54,9 +54,22 @@ const EMPTY_STATE_COPY: Record<OrderTabFilter, EmptyStateCopy> = {
   },
 };
 
-async function fetchOrders(filter: OrderTabFilter): Promise<MaterialsOrder[]> {
+interface FetchArgs {
+  filter: OrderTabFilter;
+  from: string;
+  to: string;
+}
+
+async function fetchOrders({
+  filter,
+  from,
+  to,
+}: FetchArgs): Promise<MaterialsOrder[]> {
+  const params = new URLSearchParams({ status: filter });
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
   const res = await apiClient.get<MaterialsOrder[]>(
-    `/orders?status=${encodeURIComponent(filter)}`,
+    `/orders?${params.toString()}`,
   );
   return res.data;
 }
@@ -75,13 +88,15 @@ export function OrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTab(searchParams.get("tab"));
   const search = searchParams.get("q") ?? "";
+  const from = searchParams.get("from") ?? "";
+  const to = searchParams.get("to") ?? "";
   const activeLocation = useActiveLocation();
 
   const { data, isLoading, isError, error } = useQuery({
-    // Cache per tab AND per active location so switching stores wipes
-    // the previous store's cached page.
-    queryKey: ["orders", activeTab, activeLocation?.id ?? null],
-    queryFn: () => fetchOrders(activeTab),
+    // Cache per tab AND per active location AND per date range so
+    // switching stores or changing dates wipes the previous page.
+    queryKey: ["orders", activeTab, activeLocation?.id ?? null, from, to],
+    queryFn: () => fetchOrders({ filter: activeTab, from, to }),
   });
 
   const filtered = useMemo(() => {
@@ -112,6 +127,20 @@ export function OrdersPage() {
         } else {
           params.set("q", next);
         }
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  const handleDateRangeChange = (next: { from: string; to: string }) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next.from) params.set("from", next.from);
+        else params.delete("from");
+        if (next.to) params.set("to", next.to);
+        else params.delete("to");
         return params;
       },
       { replace: true },
@@ -152,7 +181,13 @@ export function OrdersPage() {
 
       <OrdersTabs activeTab={activeTab} onChange={handleTabChange} />
 
-      <OrdersToolbar search={search} onSearchChange={handleSearchChange} />
+      <OrdersToolbar
+        search={search}
+        onSearchChange={handleSearchChange}
+        from={from}
+        to={to}
+        onDateRangeChange={handleDateRangeChange}
+      />
 
       <OrdersBody
         isLoading={isLoading}

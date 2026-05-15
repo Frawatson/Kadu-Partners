@@ -34,14 +34,48 @@ function Harness({
 }
 
 describe("AddPayoutMethodDialog — chooser step", () => {
-  it("renders both method tiles with Bank Transfer disabled", () => {
+  it("renders both method tiles, both enabled", () => {
     render(<Harness />);
     expect(
       screen.getByRole("button", { name: /mobile money/i }),
     ).toBeEnabled();
     expect(
       screen.getByRole("button", { name: /bank transfer/i }),
-    ).toBeDisabled();
+    ).toBeEnabled();
+  });
+
+  it("clicking Bank Transfer advances to its form", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: /bank transfer/i }));
+    expect(
+      screen.getByRole("dialog", { name: /bank transfer/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/^bank$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/account number/i)).toBeInTheDocument();
+  });
+
+  it("Bank Transfer form: submits the right payload + auto-derives label", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<Harness onSubmit={onSubmit} hasExistingMethods={true} />);
+    await user.click(screen.getByRole("button", { name: /bank transfer/i }));
+    await user.selectOptions(screen.getByLabelText(/^bank$/i), "Ecobank Liberia");
+    await user.type(screen.getByLabelText(/account number/i), "0123456789");
+    await user.type(
+      screen.getByLabelText(/account holder name/i),
+      "Sarah Johnson",
+    );
+    await user.click(screen.getByRole("button", { name: /save/i }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenCalledWith({
+      type: "BANK_TRANSFER",
+      label: "Ecobank Liberia ····6789",
+      bankName: "Ecobank Liberia",
+      accountNumber: "0123456789",
+      accountHolderName: "Sarah Johnson",
+      isDefault: false,
+    });
   });
 
   it("Cancel from the chooser closes the dialog", async () => {

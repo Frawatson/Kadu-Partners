@@ -44,14 +44,19 @@ afterEach(() => {
 });
 
 describe("ShopProfilePage", () => {
-  it("shows a loading state when no active store is hydrated", () => {
+  it("shows the no-stores empty state when the partner has none on file", () => {
     useLocationStore.setState({
       ...initialLocationState,
       locations: [],
       activeLocationId: null,
     });
     renderWithProviders();
-    expect(screen.getByText(/Loading shop/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /no stores yet/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /add your first store/i }),
+    ).toHaveAttribute("href", "/stores/new");
   });
 
   it("renders the active store's name in the page header", () => {
@@ -83,7 +88,11 @@ describe("ShopProfilePage", () => {
 
   it("renders the LIVE toggle reflecting the active store's shopEnabled state", () => {
     renderWithProviders();
-    const toggle = screen.getByRole("switch");
+    // Multiple `role=switch` elements now (LIVE toggle + per-day Business
+    // Hours toggles), so scope by the LIVE toggle's aria-label.
+    const toggle = screen.getByRole("switch", {
+      name: /toggle shop live state/i,
+    });
     expect(toggle).toHaveAttribute("aria-checked", "true");
   });
 

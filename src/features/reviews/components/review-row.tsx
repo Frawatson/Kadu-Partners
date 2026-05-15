@@ -1,16 +1,15 @@
 /**
- * ReviewRow — a single review on the list, with the partner's reply
- * lifecycle inline.
+ * ReviewRow — Figma 1258:20332 row treatment.
  *
- * Header: initials avatar + reviewer name + relative date + star row.
- * Body:   the review comment.
+ * Header:   avatar · reviewer name · "·" · Order #ref · absolute date
+ * Meta row: star row · sentiment pill
+ * Body:     review comment
  * Reply slot:
- *   - no reply yet     → "Reply" button → expands inline form on click.
- *   - reply exists     → indented "Reply from your shop" block + Edit
- *                        and Delete controls.
- *   - editing/creating → inline form (textarea + char counter +
- *                        Cancel + Post/Save) with inline error alert.
- *   - deleting         → KaduConfirmDialog (destructive) overlay.
+ *   - reply exists  → gray "Your Reply" box with the text + Edit / Delete controls.
+ *   - no reply yet  → rounded outlined "Reply" pill that expands the form.
+ *   - editing/      → inline form (textarea + char counter + Cancel + Post/Save)
+ *     creating         with inline error alert.
+ *   - deleting     → KaduConfirmDialog (destructive) overlay.
  *
  * Each row instantiates its own scoped mutations hook so `isPending`
  * + `error` state stays local to the row that triggered them.
@@ -20,10 +19,11 @@ import { useState } from "react";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import type { AppError } from "@/types/api";
 import type { Review } from "@/types/review";
-import { MAX_REPLY_LENGTH } from "@/types/review";
-import { cn, formatDateTime, getInitials, timeAgo } from "@/lib/utils";
+import { MAX_REPLY_LENGTH, ratingToSentiment } from "@/types/review";
+import { cn, formatDate, formatDateTime, getInitials } from "@/lib/utils";
 import { KaduConfirmDialog } from "@/components/ui/kadu-dialog";
 import { RatingStars } from "./rating-stars";
+import { SentimentBadge } from "./sentiment-badge";
 import { useReviewReplyMutations } from "../use-review-reply-mutations";
 
 interface ReviewRowProps {
@@ -34,6 +34,7 @@ type Mode = "view" | "create" | "edit";
 
 export function ReviewRow({ review }: ReviewRowProps) {
   const initials = getInitials(review.reviewerName);
+  const sentiment = ratingToSentiment(review.rating);
   const mutations = useReviewReplyMutations(review.id);
   const [mode, setMode] = useState<Mode>("view");
   const [text, setText] = useState<string>("");
@@ -88,23 +89,37 @@ export function ReviewRow({ review }: ReviewRowProps) {
   };
 
   return (
-    <article className="flex flex-col gap-3 rounded-[8px] bg-white p-5">
+    <article className="flex flex-col gap-3 rounded-[12px] bg-white p-5">
       <header className="flex items-start gap-3">
         <Avatar name={review.reviewerName} initials={initials} url={review.avatarUrl} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <p className="font-inter text-[14px] font-semibold text-kadu-text">
             {review.reviewerName}
           </p>
-          <time
-            dateTime={review.createdAt}
-            title={formatDateTime(review.createdAt)}
-            className="font-geist text-[12px] text-kadu-description"
-          >
-            {timeAgo(review.createdAt)}
-          </time>
+          {review.orderReference && (
+            <>
+              <span aria-hidden className="text-kadu-description">
+                ·
+              </span>
+              <p className="font-geist text-[13px] text-kadu-description">
+                Order #{review.orderReference}
+              </p>
+            </>
+          )}
         </div>
-        <RatingStars value={review.rating} />
+        <time
+          dateTime={review.createdAt}
+          title={formatDateTime(review.createdAt)}
+          className="shrink-0 font-geist text-[12px] text-kadu-description"
+        >
+          {formatDate(review.createdAt)}
+        </time>
       </header>
+
+      <div className="flex items-center gap-2">
+        <RatingStars value={review.rating} />
+        <SentimentBadge sentiment={sentiment} />
+      </div>
 
       <p className="font-inter text-[14px] leading-relaxed text-kadu-text">
         {review.comment}
@@ -123,7 +138,7 @@ export function ReviewRow({ review }: ReviewRowProps) {
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-[8px] border border-[#eeeff2] bg-white px-3 py-1.5 font-geist text-[13px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9]"
+            className="inline-flex items-center gap-2 rounded-full border border-[#eeeff2] bg-white px-5 py-1.5 font-geist text-[13px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9]"
           >
             Reply
           </button>
@@ -184,53 +199,45 @@ interface ReplyBlockProps {
 
 function ReplyBlock({ review, onEdit, onDelete, isDeletePending }: ReplyBlockProps) {
   if (!review.reply) return null;
-  const replyDate = review.reply.updatedAt ?? review.reply.createdAt;
   return (
-    <aside className="flex flex-col gap-2 rounded-[8px] border-l-2 border-kadu-navy bg-[#f6f7f9] p-3">
+    <aside className="flex flex-col gap-2 rounded-[8px] bg-[#f6f7f9] p-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-geist text-[12px] font-semibold uppercase tracking-wide text-kadu-description">
-          Reply from your shop
+        <p className="font-geist text-[12px] font-medium text-kadu-description">
+          Your Reply
           {review.reply.updatedAt && (
             <span
-              className="ml-1 font-geist text-[11px] font-normal normal-case tracking-normal"
+              className="ml-1 font-geist text-[11px] font-normal text-kadu-description"
               title={`Last edited ${formatDateTime(review.reply.updatedAt)}`}
             >
               (edited)
             </span>
           )}
         </p>
-        <time
-          dateTime={replyDate}
-          title={formatDateTime(replyDate)}
-          className="font-geist text-[12px] text-kadu-description"
-        >
-          {timeAgo(replyDate)}
-        </time>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit reply to ${review.reviewerName}`}
+            className="inline-flex items-center gap-1 rounded-[6px] border border-transparent px-2 py-1 font-geist text-[12px] font-medium text-kadu-description transition-colors hover:border-[#eeeff2] hover:bg-white hover:text-kadu-text"
+          >
+            <Pencil aria-hidden className="size-3.5" />
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Delete reply to ${review.reviewerName}`}
+            disabled={isDeletePending}
+            className="inline-flex items-center gap-1 rounded-[6px] border border-transparent px-2 py-1 font-geist text-[12px] font-medium text-kadu-description transition-colors hover:border-[#fde3e3] hover:bg-[#fff5f5] hover:text-[#a31818] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Trash2 aria-hidden className="size-3.5" />
+            Delete
+          </button>
+        </div>
       </div>
       <p className="font-inter text-[13px] leading-relaxed text-kadu-text">
         {review.reply.text}
       </p>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={`Edit reply to ${review.reviewerName}`}
-          className="inline-flex items-center gap-1 rounded-[8px] border border-[#eeeff2] bg-white px-2.5 py-1 font-geist text-[12px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9]"
-        >
-          <Pencil aria-hidden className="size-3.5" />
-          Edit
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          aria-label={`Delete reply to ${review.reviewerName}`}
-          disabled={isDeletePending}
-          className="inline-flex items-center gap-1 rounded-[8px] border border-[#eeeff2] bg-white px-2.5 py-1 font-geist text-[12px] font-medium text-kadu-text transition-colors hover:bg-[#fff5f5] hover:text-[#a31818] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <Trash2 aria-hidden className="size-3.5" />
-          Delete
-        </button>
-      </div>
     </aside>
   );
 }
@@ -291,14 +298,14 @@ function ReplyForm({
             type="button"
             onClick={onCancel}
             disabled={isPending}
-            className="rounded-[8px] border border-[#eeeff2] bg-white px-3 py-1.5 font-geist text-[12px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-full border border-[#eeeff2] bg-white px-4 py-1.5 font-geist text-[12px] font-medium text-kadu-text transition-colors hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!canSubmit}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-kadu-navy px-3 py-1.5 font-geist text-[12px] font-medium text-white transition-colors hover:bg-kadu-navy-dark disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-kadu-navy px-4 py-1.5 font-geist text-[12px] font-medium text-white transition-colors hover:bg-kadu-navy-dark disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isPending && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
             {isPending ? "Saving…" : submitLabel}
@@ -336,7 +343,7 @@ function Avatar({ name, initials, url }: AvatarProps) {
   return (
     <span
       aria-hidden
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-kadu-navy/10 font-geist text-[14px] font-semibold text-kadu-navy"
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[#dde6ff] font-geist text-[14px] font-semibold text-[#1d3fa8]"
     >
       {initials}
     </span>

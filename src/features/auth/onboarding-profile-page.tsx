@@ -59,7 +59,10 @@ export function OnboardingProfilePage() {
       // is a shallow merge over the existing partner; passing the full object
       // is effectively a replace.
       updatePartner(data.partner);
-      navigate("/dashboard", { replace: true });
+      // Step 1 done → step 2 (business profile). The full chain ends
+      // at /onboarding/ready, which then drops the partner into the
+      // dashboard.
+      navigate("/onboarding/business", { replace: true });
     },
     onError: (err: AppError) => {
       setError(

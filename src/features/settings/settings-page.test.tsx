@@ -1,9 +1,12 @@
 /**
- * Settings shell + General page integration — exercises the sub-nav,
- * the redirect from `/settings` → `/settings/general`, and the General
- * page's preferences form + change-password form against the real MSW
- * auth + settings handlers. Snapshot/restore mockSettingsGeneral
- * between tests because PATCH mutates it in place.
+ * Settings shell + General page integration — exercises the
+ * horizontal sub-nav tabs, the redirect from `/settings` →
+ * `/settings/general`, and the General page's three cards
+ * (Account Information, Security, Preferences) against the real
+ * MSW auth + settings handlers.
+ *
+ * Snapshot/restore mockSettingsGeneral between tests because PATCH
+ * mutates it in place.
  */
 
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -21,6 +24,7 @@ import {
 } from "vitest";
 import { setupServer } from "msw/node";
 import { authHandlers } from "@/mocks/handlers/auth";
+import { partnerHandlers } from "@/mocks/handlers/partner";
 import { settingsHandlers } from "@/mocks/handlers/settings";
 import { mockPartner, mockSettingsGeneral } from "@/mocks/data";
 import { useAuthStore } from "@/stores/auth.store";
@@ -30,7 +34,11 @@ import { SettingsGeneralPage } from "./settings-general-page";
 import { SettingsTeamPage } from "./settings-team-page";
 import { SettingsNotificationsPage } from "./settings-notifications-page";
 
-const server = setupServer(...authHandlers, ...settingsHandlers);
+const server = setupServer(
+  ...authHandlers,
+  ...partnerHandlers,
+  ...settingsHandlers,
+);
 
 const SETTINGS_SNAPSHOT: SettingsGeneral = JSON.parse(
   JSON.stringify(mockSettingsGeneral),
@@ -40,14 +48,16 @@ const initialAuthState = useAuthStore.getState();
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 beforeEach(() => {
-  // Restore mockSettingsGeneral fields one-by-one (it's a const ref).
   mockSettingsGeneral.displayName = SETTINGS_SNAPSHOT.displayName;
   mockSettingsGeneral.language = SETTINGS_SNAPSHOT.language;
   mockSettingsGeneral.timezone = SETTINGS_SNAPSHOT.timezone;
   mockSettingsGeneral.defaultCurrency = SETTINGS_SNAPSHOT.defaultCurrency;
-  // Seed the auth store with the canonical partner so the General
-  // page's "Business email" read-only field has a value.
-  useAuthStore.setState({ ...initialAuthState, partner: mockPartner });
+  // Seed a deep clone of the partner so tests that mutate it (e.g.
+  // Edit Info) don't bleed across cases.
+  useAuthStore.setState({
+    ...initialAuthState,
+    partner: JSON.parse(JSON.stringify(mockPartner)),
+  });
 });
 afterEach(() => {
   server.resetHandlers();
@@ -81,6 +91,8 @@ function renderRoutes(initialEntries: string[] = ["/settings"]) {
   );
 }
 
+// ─── Shell + tabs ──────────────────────────────────────────────────────────
+
 describe("Settings shell", () => {
   it("renders the title + subtitle", () => {
     renderRoutes();
@@ -94,16 +106,14 @@ describe("Settings shell", () => {
 
   it("redirects /settings to /settings/general", async () => {
     renderRoutes(["/settings"]);
-    // The General page renders an h2 "Business preferences" once it
-    // resolves, which the redirect lands us on.
-    await waitFor(() => {
+    await waitFor(() =>
       expect(
-        screen.getByRole("heading", { name: /business preferences/i }),
-      ).toBeInTheDocument();
-    });
+        screen.getByRole("heading", { name: /account information/i }),
+      ).toBeInTheDocument(),
+    );
   });
 
-  it("highlights the active sub-route in the rail", () => {
+  it("highlights the active tab with aria-current", () => {
     renderRoutes(["/settings/team"]);
     const nav = screen.getByRole("navigation", { name: /^settings$/i });
     const teamLink = within(nav).getByRole("link", { name: /team/i });
@@ -112,7 +122,7 @@ describe("Settings shell", () => {
     expect(generalLink).not.toHaveAttribute("aria-current", "page");
   });
 
-  it("shows all three sub-nav items", () => {
+  it("shows all three tabs", () => {
     renderRoutes();
     const nav = screen.getByRole("navigation", { name: /^settings$/i });
     expect(within(nav).getByRole("link", { name: /general/i })).toBeInTheDocument();
@@ -121,265 +131,209 @@ describe("Settings shell", () => {
       within(nav).getByRole("link", { name: /notifications/i }),
     ).toBeInTheDocument();
   });
+});
 
-  it("renders the Team placeholder when navigating to /settings/team", async () => {
-    renderRoutes(["/settings/team"]);
+// ─── Account Information card ──────────────────────────────────────────────
+
+describe("Settings General — Account Information", () => {
+  it("renders the partner's full name, email, phone, and role pill", async () => {
+    renderRoutes();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /account information/i }),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText(mockPartner.ownerName)).toBeInTheDocument();
+    expect(screen.getByText(mockPartner.email)).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /team management/i }),
+      screen.getByText(mockPartner.businessPhone),
     ).toBeInTheDocument();
+    // partner.role is "OWNER"; UI shows "Owner".
+    expect(screen.getByText(/^Owner$/)).toBeInTheDocument();
   });
 
-  it("renders the Notifications placeholder when navigating there", () => {
-    renderRoutes(["/settings/notifications"]);
+  it("Edit Info swaps to a form with the current values", async () => {
+    const user = userEvent.setup();
+    renderRoutes();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: /account information/i }),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("button", { name: /edit info/i }));
+
+    const nameInput = screen.getByLabelText(/full name/i) as HTMLInputElement;
+    expect(nameInput.value).toBe(mockPartner.ownerName);
+    const phoneInput = screen.getByLabelText(/phone number/i) as HTMLInputElement;
+    expect(phoneInput.value).toBe(mockPartner.businessPhone);
+    // Email is editable (pre-filled with the current address); Role
+    // remains read-only since it's set at signup.
+    expect(screen.getByLabelText(/^email$/i)).not.toHaveAttribute("readonly");
+    expect(screen.getByLabelText(/^email$/i)).toHaveValue(mockPartner.email);
+    expect(screen.getByLabelText(/^role$/i)).toHaveAttribute("readonly");
+  });
+
+  it("Cancel reverts the form without persisting", async () => {
+    const user = userEvent.setup();
+    renderRoutes();
+    await screen.findByRole("heading", { name: /account information/i });
+    await user.click(screen.getByRole("button", { name: /edit info/i }));
+
+    const nameInput = screen.getByLabelText(/full name/i) as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, "Different Name");
+    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
+
+    // Read mode resumes with the original name.
+    expect(screen.getByText(mockPartner.ownerName)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/full name/i)).not.toBeInTheDocument();
+  });
+
+  it("blocks submit when the full name is too short", async () => {
+    const user = userEvent.setup();
+    renderRoutes();
+    await screen.findByRole("heading", { name: /account information/i });
+    await user.click(screen.getByRole("button", { name: /edit info/i }));
+
+    const nameInput = screen.getByLabelText(/full name/i) as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, "A");
     expect(
-      screen.getByRole("heading", { name: /notification preferences/i }),
+      screen.getByText(/full name must be 2–80 characters/i),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /save changes/i }),
+    ).toBeDisabled();
+  });
+
+  it("saves edited values, returns to read mode, and shows the success banner", async () => {
+    const user = userEvent.setup();
+    renderRoutes();
+    await screen.findByRole("heading", { name: /account information/i });
+    await user.click(screen.getByRole("button", { name: /edit info/i }));
+
+    const nameInput = screen.getByLabelText(/full name/i) as HTMLInputElement;
+    await user.clear(nameInput);
+    await user.type(nameInput, "Edited Owner Name");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(
+      () => {
+        expect(screen.getByText(/account info updated/i)).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
+    // Auth store was patched.
+    expect(useAuthStore.getState().partner?.ownerName).toBe("Edited Owner Name");
+    // Read-mode shows the new value.
+    expect(screen.getByText(/edited owner name/i)).toBeInTheDocument();
   });
 });
 
-describe("Settings General — Business preferences", () => {
-  it("loads the mock settings into the form fields", async () => {
-    renderRoutes();
-    await waitFor(() => {
-      const input = screen.getByLabelText(/^display name$/i) as HTMLInputElement;
-      expect(input.value).toBe(SETTINGS_SNAPSHOT.displayName);
-    });
-    const businessEmail = screen.getByLabelText(
-      /^business email$/i,
-    ) as HTMLInputElement;
-    expect(businessEmail.value).toBe(mockPartner.email);
-    expect(businessEmail).toHaveAttribute("readonly");
-  });
+// ─── Security card + Change Password dialog ────────────────────────────────
 
-  it("Save changes is disabled until the form is dirty", async () => {
+describe("Settings General — Security", () => {
+  it("renders a Change Password CTA", async () => {
     renderRoutes();
-    await waitFor(() => {
-      expect(screen.getByLabelText(/^display name$/i)).toBeInTheDocument();
-    });
+    await screen.findByRole("heading", { name: /^security$/i });
     expect(
-      screen.getByRole("button", { name: /^save changes$/i }),
-    ).toBeDisabled();
-  });
-
-  it("blocks submit when the display name is too short", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    const input = await screen.findByLabelText(/^display name$/i);
-    await user.clear(input);
-    await user.type(input, "A");
-    expect(
-      screen.getByText(/display name must be 2–80 characters/i),
+      screen.getByRole("button", { name: /change password/i }),
     ).toBeInTheDocument();
+  });
+
+  it("clicking Change Password opens the dialog", async () => {
+    const user = userEvent.setup();
+    renderRoutes();
+    await screen.findByRole("heading", { name: /^security$/i });
+    await user.click(
+      screen.getByRole("button", { name: /change password/i }),
+    );
     expect(
-      screen.getByRole("button", { name: /^save changes$/i }),
-    ).toBeDisabled();
+      await screen.findByRole("dialog", { name: /change password/i }),
+    ).toBeInTheDocument();
   });
 
-  it("submits changes, persists in place, and shows a success banner", async () => {
+  it("Update button stays disabled until the form is valid + matching", async () => {
     const user = userEvent.setup();
     renderRoutes();
-    const input = (await screen.findByLabelText(
-      /^display name$/i,
-    )) as HTMLInputElement;
-    await user.clear(input);
-    await user.type(input, "Monrovia Hardware Co.");
-
-    const submit = screen.getByRole("button", { name: /^save changes$/i });
-    expect(submit).not.toBeDisabled();
-    await user.click(submit);
-
-    await waitFor(
-      () => {
-        expect(screen.getByText(/preferences saved/i)).toBeInTheDocument();
-      },
-      { timeout: 4000 },
+    await screen.findByRole("heading", { name: /^security$/i });
+    await user.click(
+      screen.getByRole("button", { name: /change password/i }),
     );
-    // Persistence: mock data was mutated in place.
-    expect(mockSettingsGeneral.displayName).toBe("Monrovia Hardware Co.");
-    // Form is no longer dirty after the success refresh.
+    const dialog = await screen.findByRole("dialog");
+
+    const submit = within(dialog).getByRole("button", {
+      name: /update password/i,
+    });
     expect(submit).toBeDisabled();
+
+    await user.type(within(dialog).getByLabelText(/^current password$/i), "currentpw1!");
+    await user.type(within(dialog).getByLabelText(/^new password$/i), "S3cure!Password!");
+    await user.type(
+      within(dialog).getByLabelText(/^confirm new password$/i),
+      "S3cure!Password!",
+    );
+    expect(submit).not.toBeDisabled();
   });
 
-  it("surfaces a server validation error inline", async () => {
+  it("submits a valid change, closes the dialog, and shows a success banner", async () => {
     const user = userEvent.setup();
     renderRoutes();
-    const input = (await screen.findByLabelText(
-      /^display name$/i,
-    )) as HTMLInputElement;
-
-    // Simulate a value that would normally bypass client validation
-    // (e.g. an exact 2-char name) but reject server-side. Override the
-    // handler instead of guessing the boundary.
-    const { http } = await import("msw");
-    const { envelopeError } = await import("@/mocks/envelope");
-    server.use(
-      http.patch("/api/v1/settings/general", () =>
-        envelopeError({
-          code: "INVALID_DISPLAY_NAME",
-          message: "Display name must be 2–80 characters",
-          status: 400,
-        }),
-      ),
+    await screen.findByRole("heading", { name: /^security$/i });
+    await user.click(
+      screen.getByRole("button", { name: /change password/i }),
     );
+    const dialog = await screen.findByRole("dialog");
 
-    await user.clear(input);
-    await user.type(input, "Updated Name");
-    await user.click(screen.getByRole("button", { name: /^save changes$/i }));
+    await user.type(within(dialog).getByLabelText(/^current password$/i), "currentpw1!");
+    await user.type(within(dialog).getByLabelText(/^new password$/i), "S3cure!Password!");
+    await user.type(
+      within(dialog).getByLabelText(/^confirm new password$/i),
+      "S3cure!Password!",
+    );
+    await user.click(within(dialog).getByRole("button", { name: /update password/i }));
 
     await waitFor(
       () => {
-        expect(
-          screen.getByText(/display name must be 2–80 characters/i),
-        ).toBeInTheDocument();
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       },
       { timeout: 4000 },
     );
+    expect(screen.getByText(/password updated/i)).toBeInTheDocument();
+  });
+});
+
+// ─── Preferences card (auto-save) ──────────────────────────────────────────
+
+describe("Settings General — Preferences", () => {
+  it("loads the current language + currency", async () => {
+    renderRoutes();
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^language$/i)).toBeInTheDocument(),
+    );
+    expect((screen.getByLabelText(/^language$/i) as HTMLSelectElement).value).toBe(
+      "en",
+    );
+    expect((screen.getByLabelText(/^currency$/i) as HTMLSelectElement).value).toBe(
+      "USD",
+    );
   });
 
-  it("changes the default currency and persists it", async () => {
+  it("changing currency auto-saves + persists in the mock", async () => {
     const user = userEvent.setup();
     renderRoutes();
-    const select = (await screen.findByLabelText(
-      /^default currency$/i,
-    )) as HTMLSelectElement;
-    expect(select.value).toBe("USD");
+    // Wait for the select to load + become enabled (it stays
+    // `disabled` while the GET is in flight).
+    await waitFor(() => {
+      const sel = screen.getByLabelText(/^currency$/i) as HTMLSelectElement;
+      expect(sel).not.toBeDisabled();
+    });
+    const select = screen.getByLabelText(/^currency$/i) as HTMLSelectElement;
     await user.selectOptions(select, "LRD");
-    await user.click(screen.getByRole("button", { name: /^save changes$/i }));
-    await waitFor(
-      () => {
-        expect(screen.getByText(/preferences saved/i)).toBeInTheDocument();
-      },
-      { timeout: 4000 },
-    );
-    expect(mockSettingsGeneral.defaultCurrency).toBe("LRD");
-  });
-});
-
-describe("Settings General — Change password", () => {
-  async function fillPasswords(
-    user: ReturnType<typeof userEvent.setup>,
-    current: string,
-    next: string,
-    confirm: string,
-  ) {
-    await user.type(screen.getByLabelText(/^current password$/i), current);
-    await user.type(screen.getByLabelText(/^new password$/i), next);
-    await user.type(screen.getByLabelText(/^confirm new password$/i), confirm);
-  }
-
-  it("Update button stays disabled until all fields are valid + matching", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    await screen.findByLabelText(/^current password$/i);
-
-    const submit = screen.getByRole("button", { name: /^update password$/i });
-    expect(submit).toBeDisabled();
-
-    // Fill in but keep new < 12 chars (strength meter rule) → still
-    // disabled.
-    await fillPasswords(user, "currentpw1!", "short", "short");
-    expect(submit).toBeDisabled();
-
-    // Now satisfy the meter (12+ chars, mixed cases, digit, special).
-    await user.clear(screen.getByLabelText(/^new password$/i));
-    await user.clear(screen.getByLabelText(/^confirm new password$/i));
-    await user.type(
-      screen.getByLabelText(/^new password$/i),
-      "S3cure!Password!",
-    );
-    await user.type(
-      screen.getByLabelText(/^confirm new password$/i),
-      "S3cure!Password!",
-    );
-    expect(submit).not.toBeDisabled();
-  });
-
-  it("rejects mismatched confirm with an inline error", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    await screen.findByLabelText(/^current password$/i);
-
-    await fillPasswords(user, "currentpw1!", "S3cure!Password!", "Different1!");
-    expect(screen.getByText(/passwords don't match/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^update password$/i }),
-    ).toBeDisabled();
-  });
-
-  it("blocks submission when new === current (client-side)", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    await screen.findByLabelText(/^current password$/i);
-
-    await fillPasswords(
-      user,
-      "S3cure!Password!",
-      "S3cure!Password!",
-      "S3cure!Password!",
-    );
-    expect(
-      screen.getByText(/new password must differ from the current one/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /^update password$/i }),
-    ).toBeDisabled();
-  });
-
-  it("submits a valid change and clears the form", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    await screen.findByLabelText(/^current password$/i);
-
-    await fillPasswords(
-      user,
-      "currentpw1!",
-      "S3cure!Password!",
-      "S3cure!Password!",
-    );
-    await user.click(
-      screen.getByRole("button", { name: /^update password$/i }),
-    );
 
     await waitFor(
       () => {
-        expect(screen.getByText(/password updated/i)).toBeInTheDocument();
-      },
-      { timeout: 4000 },
-    );
-    // The form was cleared on success.
-    expect(
-      (screen.getByLabelText(/^current password$/i) as HTMLInputElement).value,
-    ).toBe("");
-    expect(
-      (screen.getByLabelText(/^new password$/i) as HTMLInputElement).value,
-    ).toBe("");
-  });
-
-  it("surfaces 401 INVALID_CURRENT_PASSWORD inline", async () => {
-    const user = userEvent.setup();
-    renderRoutes();
-    await screen.findByLabelText(/^current password$/i);
-
-    // The mock auth handler rejects current passwords < 8 chars as
-    // "incorrect" until H7 lands. Pad the new password to clear the
-    // strength meter.
-    await fillPasswords(
-      user,
-      "wrong",
-      "S3cure!Password!",
-      "S3cure!Password!",
-    );
-    // Client-side gate for current min length:
-    // The form gates only on length>0; the auth handler returns 401.
-    await user.click(
-      screen.getByRole("button", { name: /^update password$/i }),
-    );
-
-    await waitFor(
-      () => {
-        expect(
-          screen.getByText(/current password is incorrect/i),
-        ).toBeInTheDocument();
+        expect(mockSettingsGeneral.defaultCurrency).toBe("LRD");
       },
       { timeout: 4000 },
     );

@@ -1,33 +1,29 @@
 /**
- * SettingsNav — left rail with the three Settings sub-routes.
- *
- * Renders as a navigation list. The active item highlights based on
- * the current route. On narrow viewports it collapses to a horizontal
- * tab strip so the rail doesn't crowd the form on phones.
+ * SettingsNav — horizontal tab strip across the top of the Settings
+ * shell (Figma 1562:6601). Active tab gets a heavier label + a
+ * 2-pixel underline; inactive tabs sit muted with a transparent
+ * underline to keep the row height stable.
  */
 
 import { NavLink } from "react-router-dom";
-import { Bell, Settings as SettingsIcon, Users } from "lucide-react";
-import type { ComponentType } from "react";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
   label: string;
   to: string;
-  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { label: "General", to: "/settings/general", icon: SettingsIcon },
-  { label: "Team", to: "/settings/team", icon: Users },
-  { label: "Notifications", to: "/settings/notifications", icon: Bell },
+  { label: "General", to: "/settings/general" },
+  { label: "Team", to: "/settings/team" },
+  { label: "Notifications", to: "/settings/notifications" },
 ];
 
 export function SettingsNav() {
   return (
     <nav
       aria-label="Settings"
-      className="flex shrink-0 gap-1 overflow-x-auto md:w-[220px] md:flex-col md:overflow-visible"
+      className="flex flex-wrap items-center gap-1 border-b border-[#eeeff2]"
     >
       {NAV_ITEMS.map((item) => (
         <NavLink
@@ -36,16 +32,14 @@ export function SettingsNav() {
           end
           className={({ isActive }) =>
             cn(
-              "inline-flex items-center gap-2 rounded-[8px] px-3 py-2",
-              "font-geist text-[14px] font-medium transition-colors",
-              "whitespace-nowrap",
+              "inline-flex items-center px-4 py-2.5 font-inter text-[15px] font-medium transition-colors",
+              "border-b-2 -mb-px",
               isActive
-                ? "bg-kadu-navy/10 text-kadu-navy"
-                : "text-kadu-description hover:bg-[#f6f7f9] hover:text-kadu-text",
+                ? "border-kadu-navy text-kadu-text"
+                : "border-transparent text-kadu-description hover:text-kadu-text",
             )
           }
         >
-          <item.icon aria-hidden className="size-4" />
           {item.label}
         </NavLink>
       ))}

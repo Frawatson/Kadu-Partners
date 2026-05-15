@@ -1,12 +1,13 @@
 /**
  * Wallet toolbar — Figma 1258:19529 row above the transaction table.
  *
- * Search input (functional, debounced via URL) + Date Range placeholder
- * + Credit/Debit filter (functional). Same shape as the catalog and
- * orders toolbars.
+ * Search input (functional, debounced via URL) + Date Range filter +
+ * Credit/Debit filter. All three are server-driven; the parent owns
+ * URL persistence.
  */
 
-import { Calendar, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
+import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { cn } from "@/lib/utils";
 
 export type TxFilter = "all" | "credit" | "debit";
@@ -16,6 +17,9 @@ interface WalletToolbarProps {
   onSearchChange: (value: string) => void;
   filter: TxFilter;
   onFilterChange: (value: TxFilter) => void;
+  from: string;
+  to: string;
+  onDateRangeChange: (next: { from: string; to: string }) => void;
 }
 
 const FILTER_OPTIONS: ReadonlyArray<{ value: TxFilter; label: string }> = [
@@ -29,6 +33,9 @@ export function WalletToolbar({
   onSearchChange,
   filter,
   onFilterChange,
+  from,
+  to,
+  onDateRangeChange,
 }: WalletToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -55,11 +62,7 @@ export function WalletToolbar({
         />
       </div>
 
-      <PlaceholderButton title="Date range filter — coming soon">
-        <Calendar aria-hidden className="size-4" />
-        <span>Date range</span>
-        <ChevronDown aria-hidden className="size-4" />
-      </PlaceholderButton>
+      <DateRangeFilter from={from} to={to} onChange={onDateRangeChange} />
 
       <div className="relative">
         <select
@@ -85,29 +88,5 @@ export function WalletToolbar({
         />
       </div>
     </div>
-  );
-}
-
-function PlaceholderButton({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      disabled
-      aria-disabled="true"
-      title={title}
-      className={cn(
-        "inline-flex items-center gap-2 rounded-[8px] border border-[#eeeff2] bg-white px-3 py-2",
-        "font-geist text-[12px] font-medium text-kadu-description",
-        "cursor-not-allowed",
-      )}
-    >
-      {children}
-    </button>
   );
 }

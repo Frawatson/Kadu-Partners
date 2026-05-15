@@ -1,7 +1,18 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth.store";
 
-const ONBOARDING_PATH = "/onboarding/profile";
+/** First onboarding step — partner with `profileComplete === false`
+ *  gets bounced here if they try to reach any other page. */
+const ONBOARDING_ENTRY = "/onboarding/profile";
+
+/** All onboarding steps. A partner who has completed step 1 may still
+ *  legitimately be navigating through steps 2 (business) + 3 (ready),
+ *  so we treat the whole `/onboarding/*` namespace as "in flight". */
+const ONBOARDING_PATHS: readonly string[] = [
+  "/onboarding/profile",
+  "/onboarding/business",
+  "/onboarding/ready",
+];
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
@@ -17,13 +28,10 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   // true. A null/undefined partner falls through (we can't know; render
   // children and let the page handle it).
   const needsOnboarding = partner?.setupProgress?.profileComplete === false;
-  const onOnboardingPage = location.pathname === ONBOARDING_PATH;
+  const onOnboardingPath = ONBOARDING_PATHS.includes(location.pathname);
 
-  if (needsOnboarding && !onOnboardingPage) {
-    return <Navigate to={ONBOARDING_PATH} replace />;
-  }
-  if (!needsOnboarding && onOnboardingPage) {
-    return <Navigate to="/dashboard" replace />;
+  if (needsOnboarding && !onOnboardingPath) {
+    return <Navigate to={ONBOARDING_ENTRY} replace />;
   }
 
   return <>{children}</>;

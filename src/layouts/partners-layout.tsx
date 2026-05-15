@@ -214,8 +214,12 @@ export function PartnersLayout() {
           </div>
         </header>
 
-        {/* Page Content */}
-        <main className="flex-1 overflow-y-auto bg-white p-6">
+        {/* Page Content
+            bg matches the layout outer so the area below short pages
+            (Shop Profile, Reviews, etc.) reads as the same gray
+            chrome instead of an empty white slab. Pages render their
+            own white cards on top. */}
+        <main className="flex-1 overflow-y-auto bg-[#F5F5F5] p-6">
           <PageErrorBoundary pathname={location.pathname}>
             <Outlet />
           </PageErrorBoundary>

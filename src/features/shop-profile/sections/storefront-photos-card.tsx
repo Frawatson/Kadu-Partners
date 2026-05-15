@@ -130,8 +130,7 @@ export function StorefrontPhotosCard({ store }: StorefrontPhotosCardProps) {
             <li
               key={url}
               className={cn(
-                "relative aspect-[600/750] overflow-hidden rounded-[16px]",
-                "min-w-[150px] flex-1 basis-[160px]",
+                "relative aspect-[4/3] w-[240px] overflow-hidden rounded-[12px]",
               )}
             >
               <img

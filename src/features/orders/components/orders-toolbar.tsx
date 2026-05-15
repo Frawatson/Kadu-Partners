@@ -1,22 +1,31 @@
 /**
- * Orders toolbar — search input + visual placeholders for the date
- * range / sort / status filter widgets in the design.
+ * Orders toolbar — search input + Date range filter + visual
+ * placeholders for the sort / status filter widgets in the design.
  *
  * Search filters the current tab client-side on order reference and
- * contractor name. The three right-hand widgets are flagged for a
- * follow-up PR — they render to match the layout but don't change the
- * displayed orders yet (no behaviour was specified beyond the labels).
+ * contractor name. The date range filters server-side via `from` and
+ * `to` query params on /orders. Sort + status remain visual stubs.
  */
 
-import { Calendar, ChevronDown, Filter, Search } from "lucide-react";
+import { ChevronDown, Filter, Search } from "lucide-react";
+import { DateRangeFilter } from "@/components/ui/date-range-filter";
 import { cn } from "@/lib/utils";
 
 interface OrdersToolbarProps {
   search: string;
   onSearchChange: (value: string) => void;
+  from: string;
+  to: string;
+  onDateRangeChange: (next: { from: string; to: string }) => void;
 }
 
-export function OrdersToolbar({ search, onSearchChange }: OrdersToolbarProps) {
+export function OrdersToolbar({
+  search,
+  onSearchChange,
+  from,
+  to,
+  onDateRangeChange,
+}: OrdersToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="relative flex-1 min-w-[260px]">
@@ -42,11 +51,7 @@ export function OrdersToolbar({ search, onSearchChange }: OrdersToolbarProps) {
         />
       </div>
 
-      <ToolbarPlaceholderButton
-        icon={<Calendar aria-hidden className="size-4" />}
-        label="Date range"
-        title="Date range filter — coming soon"
-      />
+      <DateRangeFilter from={from} to={to} onChange={onDateRangeChange} />
       <ToolbarPlaceholderButton
         label="Newest first"
         title="Sort order — coming soon"
@@ -71,9 +76,6 @@ function ToolbarPlaceholderButton({
   icon,
   title,
 }: ToolbarPlaceholderButtonProps) {
-  // Non-interactive for now — phase plan defers the actual filtering
-  // logic. Render as a disabled button so the design lands and the
-  // future wiring is obvious.
   return (
     <button
       type="button"

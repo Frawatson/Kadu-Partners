@@ -67,6 +67,12 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
+  /* Lock the document so only <main> ever scrolls. Without this, a
+     stray element extending past 100vh triggered a second scrollbar
+     (one for the document, one for <main>). The PartnersLayout is
+     h-screen + overflow-hidden, so the document was never meant to
+     scroll. */
+  overflow: hidden;
   background-color: var(--kadu-bg);
   color: var(--kadu-text);
   font-family: "Satoshi", system-ui, sans-serif;

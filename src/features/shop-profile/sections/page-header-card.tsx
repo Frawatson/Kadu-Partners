@@ -22,8 +22,14 @@ export function PageHeaderCard({ store, partner }: PageHeaderCardProps) {
   const updateLocation = useLocationStore((s) => s.updateLocation);
   const isLive = store.shopEnabled !== false; // default to true if unset
 
+  // Track the optimistic state separately from the server-truth `store`
+  // prop so the toggle flips the instant the user clicks (rather than
+  // after the PATCH round-trip). The mutation rolls back on error.
   const toggleMutation = useMutation({
     mutationFn: async (next: boolean) => {
+      // Optimistically update the location store first — both this card
+      // and the topbar dropdown read from there.
+      updateLocation(store.id, { shopEnabled: next });
       const res = await apiClient.patch<ShopLocation>(`/stores/${store.id}`, {
         shopEnabled: next,
       });
@@ -37,7 +43,10 @@ export function PageHeaderCard({ store, partner }: PageHeaderCardProps) {
           /* invalidation is best-effort */
         });
     },
-    onError: (err: AppError) => {
+    onError: (err: AppError, attempted) => {
+      // Roll back — the mutation tried to flip to `attempted`, so the
+      // pre-click value is the inverse.
+      updateLocation(store.id, { shopEnabled: !attempted });
       console.error("[shop-profile] toggle live failed:", err.message);
     },
   });

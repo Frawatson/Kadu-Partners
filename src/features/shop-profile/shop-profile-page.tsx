@@ -11,9 +11,13 @@
  * label, dropdown) reflects the change without a refetch.
  */
 
-import { Loader2 } from "lucide-react";
+import { Loader2, Store } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useAuthStore } from "@/stores/auth.store";
-import { useActiveLocation } from "@/stores/location.store";
+import {
+  useActiveLocation,
+  useLocationStore,
+} from "@/stores/location.store";
 import { BusinessHoursCard } from "./sections/business-hours-card";
 import { BusinessInformationCard } from "./sections/business-information-card";
 import { BusinessLocationCard } from "./sections/business-location-card";
@@ -23,7 +27,40 @@ import { StorefrontPhotosCard } from "./sections/storefront-photos-card";
 
 export function ShopProfilePage() {
   const partner = useAuthStore((s) => s.partner);
+  const locations = useLocationStore((s) => s.locations);
   const store = useActiveLocation();
+
+  // Newly-onboarded partner with no stores on file — show an empty
+  // state pointing to the Add-Store wizard. Without this guard the
+  // page would sit on "Loading shop…" forever (no fetch is in
+  // flight; the location store really is empty).
+  if (locations.length === 0) {
+    return (
+      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 rounded-[12px] bg-white p-12 text-center">
+        <span
+          aria-hidden
+          className="flex size-14 items-center justify-center rounded-full bg-kadu-navy/10 text-kadu-navy"
+        >
+          <Store className="size-6" />
+        </span>
+        <div className="flex max-w-[420px] flex-col gap-1">
+          <h1 className="font-geist text-[18px] font-semibold text-kadu-text">
+            No stores yet
+          </h1>
+          <p className="font-geist text-[14px] text-kadu-description">
+            Add your first storefront so customers can browse your shop and
+            contractors can request pickups.
+          </p>
+        </div>
+        <Link
+          to="/stores/new"
+          className="inline-flex items-center justify-center rounded-full bg-kadu-navy px-5 py-2.5 font-geist text-[14px] font-medium text-white transition-colors hover:bg-kadu-navy-dark"
+        >
+          Add your first store
+        </Link>
+      </div>
+    );
+  }
 
   if (!store) {
     return (

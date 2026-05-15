@@ -19,14 +19,25 @@ import {
   MAX_REPLY_LENGTH,
   type RatingDistribution,
   type Review,
+  type ReviewFilter,
   type ReviewListResponse,
   type ReviewRating,
   type ReviewReply,
+  type ReviewSort,
   type ReviewSummary,
 } from "@/types/review";
 
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
+
+const VALID_FILTERS: readonly ReviewFilter[] = [
+  "all",
+  "positive",
+  "neutral",
+  "negative",
+  "not-replied",
+];
+const VALID_SORTS: readonly ReviewSort[] = ["recent", "highest", "lowest"];
 
 function clampPositiveInt(raw: string | null, fallback: number, max: number) {
   if (raw === null || raw === "") return fallback;
@@ -39,13 +50,21 @@ function isReviewRating(n: number): n is ReviewRating {
   return Number.isInteger(n) && n >= 1 && n <= 5;
 }
 
+function isFilter(value: string): value is ReviewFilter {
+  return (VALID_FILTERS as readonly string[]).includes(value);
+}
+
+function isSort(value: string): value is ReviewSort {
+  return (VALID_SORTS as readonly string[]).includes(value);
+}
+
 function emptyDistribution(): RatingDistribution {
   return { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
 }
 
 /**
  * Compute the aggregate summary from the unfiltered review list. The
- * page renders this card unchanged across rating-filter changes, so it
+ * page renders KPI cards unchanged across filter changes, so it
  * intentionally does not depend on the visible page slice.
  */
 export function computeReviewSummary(reviews: Review[]): ReviewSummary {
@@ -54,11 +73,60 @@ export function computeReviewSummary(reviews: Review[]): ReviewSummary {
     distribution[r.rating]++;
   }
   const total = reviews.length;
-  if (total === 0) return { average: 0, total: 0, distribution };
+  if (total === 0) {
+    return {
+      average: 0,
+      total: 0,
+      distribution,
+      positiveRate: 0,
+      responseRate: 0,
+      unrepliedCount: 0,
+    };
+  }
   const sum = reviews.reduce((acc, r) => acc + r.rating, 0);
-  // Rounded to one decimal place; `4.65` → `4.7`.
-  const average = Math.round((sum / total) * 10) / 10;
-  return { average, total, distribution };
+  const positives = reviews.filter((r) => r.rating >= 4).length;
+  const replied = reviews.filter((r) => r.reply !== undefined).length;
+  return {
+    average: Math.round((sum / total) * 10) / 10,
+    total,
+    distribution,
+    positiveRate: Math.round((positives / total) * 100),
+    responseRate: Math.round((replied / total) * 100),
+    unrepliedCount: total - replied,
+  };
+}
+
+function applyFilter(reviews: Review[], filter: ReviewFilter): Review[] {
+  switch (filter) {
+    case "all":
+      return reviews;
+    case "positive":
+      return reviews.filter((r) => r.rating >= 4);
+    case "neutral":
+      return reviews.filter((r) => r.rating === 3);
+    case "negative":
+      return reviews.filter((r) => r.rating <= 2);
+    case "not-replied":
+      return reviews.filter((r) => r.reply === undefined);
+  }
+}
+
+function applySort(reviews: Review[], sort: ReviewSort): Review[] {
+  const copy = [...reviews];
+  switch (sort) {
+    case "recent":
+      return copy.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    case "highest":
+      return copy.sort((a, b) => {
+        if (b.rating !== a.rating) return b.rating - a.rating;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+    case "lowest":
+      return copy.sort((a, b) => {
+        if (a.rating !== b.rating) return a.rating - b.rating;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }
 }
 
 interface ReplyBody {
@@ -107,7 +175,9 @@ export const reviewsHandlers = [
       MAX_PAGE_SIZE,
     );
 
-    // Optional ?rating= filter — must be 1, 2, 3, 4, or 5.
+    // Two filter dimensions:
+    //   ?rating=N          — exact-rating filter (legacy; PR-8A dropdown).
+    //   ?filter=positive…  — sentiment buckets (PR-8C tabs).
     let ratingFilter: ReviewRating | null = null;
     const ratingParam = url.searchParams.get("rating");
     if (ratingParam !== null && ratingParam !== "") {
@@ -122,19 +192,41 @@ export const reviewsHandlers = [
       ratingFilter = n;
     }
 
-    // Aggregate is computed from the *unfiltered* list so the card
-    // stays stable as the user toggles the rating filter.
+    let filter: ReviewFilter = "all";
+    const filterParam = url.searchParams.get("filter");
+    if (filterParam !== null && filterParam !== "") {
+      if (!isFilter(filterParam)) {
+        return envelopeError({
+          code: "INVALID_FILTER",
+          message: `Unknown filter: ${filterParam}`,
+          status: 400,
+        });
+      }
+      filter = filterParam;
+    }
+
+    let sort: ReviewSort = "recent";
+    const sortParam = url.searchParams.get("sort");
+    if (sortParam !== null && sortParam !== "") {
+      if (!isSort(sortParam)) {
+        return envelopeError({
+          code: "INVALID_SORT",
+          message: `Unknown sort: ${sortParam}`,
+          status: 400,
+        });
+      }
+      sort = sortParam;
+    }
+
+    // Aggregate is computed from the *unfiltered* list so the KPI
+    // cards stay stable as the user toggles filters.
     const summary = computeReviewSummary(mockReviews);
 
-    const filtered =
-      ratingFilter === null
-        ? mockReviews
-        : mockReviews.filter((r) => r.rating === ratingFilter);
-
-    // Newest-first.
-    const sorted = [...filtered].sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt),
-    );
+    let filtered = applyFilter(mockReviews, filter);
+    if (ratingFilter !== null) {
+      filtered = filtered.filter((r) => r.rating === ratingFilter);
+    }
+    const sorted = applySort(filtered, sort);
 
     const startIdx = (page - 1) * pageSize;
     const items = sorted.slice(startIdx, startIdx + pageSize);
