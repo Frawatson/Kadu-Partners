@@ -6,13 +6,15 @@
  * button. URLs are stored on the wizard payload; the final
  * "Create Store" CTA in the layout submits everything together.
  *
- * Uses `apiUpload` (90s timeout) instead of the default 15s axios
- * client — slow Liberian connections need the headroom. Closes L5.
+ * Smoke-test backend has no real upload — `fileToDataUrl` encodes each
+ * picked file as a data: URL so the wizard payload is self-contained
+ * and thumbnails render natively in the browser. Real backend will
+ * swap this for an `apiUpload` (90s timeout, closes L5).
  */
 
 import { Image as ImageIcon, ImageUp, Loader2, X } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { apiUpload } from "@/lib/api-client";
+import { fileToDataUrl } from "@/lib/file-to-data-url";
 import { cn } from "@/lib/utils";
 import type { AppError } from "@/types/api";
 import { useWizard } from "./wizard-context";
@@ -102,9 +104,16 @@ export function Step5PhotosPage() {
     const preview = URL.createObjectURL(file);
     setUploading((prev) => [...prev, { id: itemId, name: file.name, preview }]);
 
-    apiUpload<{ url: string }>("/uploads/store-photo", file)
-      .then((res) => onUploadSuccess(itemId, preview, res.url))
-      .catch((err: AppError) => onUploadError(itemId, err));
+    fileToDataUrl(file)
+      .then((url) => onUploadSuccess(itemId, preview, url))
+      .catch((err: Error) =>
+        onUploadError(itemId, {
+          code: "UPLOAD_FAILED",
+          message: err.message || "Upload failed",
+          retryable: false,
+          status: 0,
+        } satisfies AppError),
+      );
   };
 
   const onUploadSuccess = (itemId: string, preview: string, url: string) => {

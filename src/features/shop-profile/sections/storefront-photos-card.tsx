@@ -10,7 +10,8 @@
 import { useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Image as ImageIcon, ImageUp, Loader2 } from "lucide-react";
-import { apiClient, apiUpload } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { fileToDataUrl } from "@/lib/file-to-data-url";
 import { cn } from "@/lib/utils";
 import { useLocationStore } from "@/stores/location.store";
 import type { ShopLocation } from "@/types/partner";
@@ -62,11 +63,11 @@ export function StorefrontPhotosCard({ store }: StorefrontPhotosCardProps) {
     setError(null);
     setIsUploading(true);
     try {
-      const { url } = await apiUpload<{ url: string }>(
-        "/uploads/store-photo",
-        file,
-      );
-      patchPhotos.mutate([...store.photos, url]);
+      // Smoke-test backend has no real upload — encode the image as a
+      // data URL so it renders directly from store.photos. Real backend
+      // will swap this for an apiUpload that returns a CDN URL.
+      const dataUrl = await fileToDataUrl(file);
+      patchPhotos.mutate([...store.photos, dataUrl]);
     } catch (err) {
       const appErr = err as AppError;
       setError(appErr.message || "Upload failed");

@@ -41,6 +41,25 @@ function safeRedirectPath(value: unknown, fallback: string): string {
   return value;
 }
 
+/**
+ * Wire-format the credential before sending to /auth/partner/login.
+ *
+ * The Phone tab shows `+231` as a *visual* prefix only, so whatever the
+ * user types is just the local digits. The backend stores partners with
+ * the full `+231…` businessPhone, so we need to prepend it here.
+ *
+ * Accepts any of: `550006666`, `+231550006666`, `231550006666`,
+ * `(550) 006-666` — all normalize to `+231550006666`. Email tab passes
+ * through unchanged (just trimmed).
+ */
+function normalizeCredential(raw: string, tab: LoginTab): string {
+  const trimmed = raw.trim();
+  if (tab !== "phone") return trimmed;
+  const digits = trimmed.replace(/\D/g, "");
+  const local = digits.startsWith("231") ? digits.slice(3) : digits;
+  return `+231${local}`;
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
   const routerLocation = useLocation();
@@ -92,7 +111,10 @@ export function LoginPage() {
     e.preventDefault();
     setError("");
     if (!credential.trim() || !password) return;
-    loginMutation.mutate({ credential: credential.trim(), password });
+    loginMutation.mutate({
+      credential: normalizeCredential(credential, tab),
+      password,
+    });
   }
 
   const credentialPlaceholder =

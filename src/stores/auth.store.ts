@@ -35,6 +35,24 @@ const TOKEN_KEY = "kadu_partners_access_token";
 const REFRESH_KEY = "kadu_partners_refresh_token";
 const IDENTITY_KEY = "kadu_partners_identity";
 
+/**
+ * Trim the partner before persisting to localStorage.
+ *
+ * `locations` carries `photos` (now multi-MB base64 data URLs since the
+ * smoke-test backend ditched the fake-URL upload path), which blows
+ * past the ~5 MB localStorage quota after one or two uploads. The
+ * location store owns location data anyway; the identity slot only
+ * needs the account-level fields. `activeLocationId` is dropped for
+ * the same reason — the location store's own persistence handles it.
+ */
+function toPersistedIdentity(
+  partner: PartnerProfile,
+): Omit<PartnerProfile, "locations" | "activeLocationId"> {
+  const { locations: _locations, activeLocationId: _activeLocationId, ...rest } =
+    partner;
+  return rest;
+}
+
 export const useAuthStore = create<AuthState>((set) => ({
   isAuthenticated: false,
   isHydrating: true,
@@ -45,7 +63,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   setSession: (tokens, partner) => {
     localStorage.setItem(TOKEN_KEY, tokens.accessToken);
     localStorage.setItem(REFRESH_KEY, tokens.refreshToken);
-    localStorage.setItem(IDENTITY_KEY, JSON.stringify(partner));
+    localStorage.setItem(IDENTITY_KEY, JSON.stringify(toPersistedIdentity(partner)));
 
     set({
       isAuthenticated: true,
@@ -60,7 +78,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     set((state) => {
       if (!state.partner) return state;
       const updated = { ...state.partner, ...updates };
-      localStorage.setItem(IDENTITY_KEY, JSON.stringify(updated));
+      localStorage.setItem(
+        IDENTITY_KEY,
+        JSON.stringify(toPersistedIdentity(updated)),
+      );
       return { partner: updated };
     });
   },
@@ -98,7 +119,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       const res = await apiClient.get<PartnerProfile>("/auth/partner/me");
       const partner = res.data;
-      localStorage.setItem(IDENTITY_KEY, JSON.stringify(partner));
+      localStorage.setItem(IDENTITY_KEY, JSON.stringify(toPersistedIdentity(partner)));
       set({
         isAuthenticated: true,
         isHydrating: false,

@@ -31,7 +31,7 @@ import {
   KaduDialogHeader,
   KaduDialogTitle,
 } from "@/components/ui/kadu-dialog";
-import { apiUpload } from "@/lib/api-client";
+import { fileToDataUrl } from "@/lib/file-to-data-url";
 import { cn } from "@/lib/utils";
 import type { AppError } from "@/types/api";
 import type {
@@ -184,9 +184,16 @@ function Body({
       ...prev,
       { id: itemId, name: file.name, preview },
     ]);
-    apiUpload<{ url: string }>("/uploads/store-photo", file)
-      .then((res) => onUploadSuccess(itemId, preview, res.url))
-      .catch((err: AppError) => onUploadError(itemId, err));
+    fileToDataUrl(file)
+      .then((url) => onUploadSuccess(itemId, preview, url))
+      .catch((err: Error) =>
+        onUploadError(itemId, {
+          code: "UPLOAD_FAILED",
+          message: err.message || "Upload failed",
+          retryable: false,
+          status: 0,
+        } satisfies AppError),
+      );
   };
 
   const onUploadSuccess = (itemId: string, preview: string, url: string) => {

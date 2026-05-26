@@ -62,7 +62,17 @@ describe("auth.store hydrate", () => {
     expect(state.partner).toEqual(mockPartner);
     expect(state.accessToken).toBe("good-token");
     expect(state.refreshToken).toBe("good-refresh");
-    expect(localStorage.getItem(IDENTITY_KEY)).toBe(JSON.stringify(mockPartner));
+    // The persisted identity slot drops `locations` + `activeLocationId`
+    // so it stays well inside the ~5 MB localStorage quota even once
+    // photos (data URLs) are attached to each store.
+    const stored = JSON.parse(localStorage.getItem(IDENTITY_KEY) ?? "{}");
+    expect(stored).toMatchObject({
+      id: mockPartner.id,
+      email: mockPartner.email,
+      businessName: mockPartner.businessName,
+    });
+    expect(stored).not.toHaveProperty("locations");
+    expect(stored).not.toHaveProperty("activeLocationId");
   });
 
   it("clears local state when /me fails", async () => {
@@ -100,7 +110,12 @@ describe("auth.store setSession", () => {
     expect(state.partner).toEqual(mockPartner);
     expect(localStorage.getItem(TOKEN_KEY)).toBe("at");
     expect(localStorage.getItem(REFRESH_KEY)).toBe("rt");
-    expect(localStorage.getItem(IDENTITY_KEY)).toBe(JSON.stringify(mockPartner));
+    const stored = JSON.parse(localStorage.getItem(IDENTITY_KEY) ?? "{}");
+    expect(stored).toMatchObject({
+      id: mockPartner.id,
+      email: mockPartner.email,
+    });
+    expect(stored).not.toHaveProperty("locations");
   });
 });
 
