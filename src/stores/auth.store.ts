@@ -48,9 +48,19 @@ const IDENTITY_KEY = "kadu_partners_identity";
 function toPersistedIdentity(
   partner: PartnerProfile,
 ): Omit<PartnerProfile, "locations" | "activeLocationId"> {
-  const { locations: _locations, activeLocationId: _activeLocationId, ...rest } =
-    partner;
-  return rest;
+  return {
+    id: partner.id,
+    businessName: partner.businessName,
+    businessPhone: partner.businessPhone,
+    businessType: partner.businessType,
+    email: partner.email,
+    ownerName: partner.ownerName,
+    role: partner.role,
+    status: partner.status,
+    shopEnabled: partner.shopEnabled,
+    setupProgress: partner.setupProgress,
+    createdAt: partner.createdAt,
+  };
 }
 
 export const useAuthStore = create<AuthState>((set) => ({

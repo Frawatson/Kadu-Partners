@@ -43,8 +43,12 @@ interface FormValues {
 /**
  * Trim + lower-case + format-check. Validates while the user types so we
  * can flip the Save button without round-tripping the server.
+ *
+ * Each segment is upper-bounded so the regex stays linear-time regardless
+ * of input length — sonarjs/slow-regex flags unbounded `+` quantifiers
+ * even on non-overlapping character classes.
  */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,253}\.[^\s@]{1,63}$/;
 function isValidEmail(value: string): boolean {
   return EMAIL_RE.test(value.trim());
 }
